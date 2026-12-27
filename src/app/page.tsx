@@ -1,14 +1,14 @@
 import { relative, today } from "../lib/dates.ts";
 import Link from "next/link";
 import { sql } from "../lib/db.ts";
-import { matches, moves, ranking, rankingDates } from "../lib/queries.ts";
+import { matches, moves, ranking, rankingDates, upcoming } from "../lib/queries.ts";
 import { Badge, DateTile, Day, Empty, MOVES_NOTE, MatchList, Moves, PageHead, Panel, Source, Table, TeamLink } from "./components/ui.tsx";
 import { Alerts, Dashboard, Following } from "./components/Client.tsx";
 
 export default async function Home() {
-  const [dates, upcoming, recent, news, events, transfers] = await Promise.all([
+  const [dates, next, recent, news, events, transfers] = await Promise.all([
     rankingDates("global"),
-    matches({ status: ["running", "scheduled"], limit: 8 }),
+    upcoming(30).then((r) => r.slice(0, 8)),
     matches({ limit: 15 }),
     sql`SELECT title, url, published_at FROM news ORDER BY published_at DESC LIMIT 6`,
     sql`SELECT slug, name, starts_on FROM event WHERE starts_on >= current_date ORDER BY starts_on LIMIT 6`,
@@ -17,7 +17,7 @@ export default async function Home() {
   const top = dates[0] ? await ranking("global", dates[0], dates[1] ?? null, 10) : [];
   const panels = [
     { id: "following", title: "Following", node: <Panel title="Following"><Following /><Alerts /></Panel> },
-    { id: "upcoming", title: "Live and upcoming", node: <Panel title="Live and upcoming" more="/upcoming"><MatchList rows={upcoming} empty="No schedule source is connected, so no live or upcoming matches are shown." /></Panel> },
+    { id: "upcoming", title: "Live and upcoming", node: <Panel title="Live and upcoming" more="/upcoming"><MatchList rows={next} empty="No match is announced for the next 30 days." /></Panel> },
     { id: "ranking", title: "World ranking", node: (
       <Panel title="World ranking" more="/rankings">
         {dates[0] && <p className="source">Published <Day d={dates[0]} inline /></p>}

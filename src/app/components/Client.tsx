@@ -1,6 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Picker } from "./Picker.tsx";
+import { Timeline } from "./Timeline.tsx";
+import type { Profile } from "../../lib/timeline.ts";
 import { alertTitle, arrange, newAlerts, type Update } from "../../lib/prefs.ts";
 
 type Kind = "team" | "player" | "event";
@@ -141,4 +144,55 @@ export function LocalTime({ iso, timeOnly }: { iso: string; timeOnly?: boolean }
 export function AutoRefresh({ seconds }: { seconds: number }) {
   useEffect(() => { const t = setInterval(() => { if (!document.hidden) location.reload(); }, seconds * 1000); return () => clearInterval(t); }, [seconds]);
   return null;
+}
+
+export function MyFeed() {
+  const [list, save] = useFollowed();
+  const [found, setFound] = useState<Profile[] | null>(null);
+  const query = new URLSearchParams();
+  for (const f of list) if (kindOf(f) !== "event") query.append(kindOf(f), f.slug);
+  const qs = query.toString();
+  useEffect(() => {
+    if (!qs) return setFound([]);
+    const stop = new AbortController();
+    fetch(`/api/feed?${qs}`, { signal: stop.signal }).then((r) => (r.ok ? r.json() : Promise.reject())).then(setFound).catch(() => {});
+    return () => stop.abort();
+  }, [qs]);
+  const add = (kind: Kind) => (h: { slug: string; name: string }) => {
+    if (!list.some((f) => f.slug === h.slug && kindOf(f) === kind)) save([...list, { kind, slug: h.slug, name: h.name }]);
+  };
+  const items = (found ?? []).flatMap((p) => p.items).sort((a, b) => b.date.localeCompare(a.date));
+  // a match between two followed entries appears once
+  const unique = items.filter((x, i) => items.findIndex((y) => y.href === x.href && y.date === x.date && y.type !== "move") === i || x.type === "move");
+  const teams = (found ?? []).filter((p) => p.kind === "team").map((p) => p.slug);
+  return (
+    <>
+      <div className="filters">
+        <Picker name="team" label="Follow a team" type="team" onPick={add("team")} />
+        <Picker name="player" label="Follow a player" type="player" onPick={add("player")} />
+      </div>
+      {!qs ? <p className="empty">You are not following anyone yet. Search above, or press Follow on a team or player page.</p>
+        : found === null ? <p className="empty">Loading…</p> : (
+        <>
+          <div className="cards">
+            {found.map((p) => {
+              const next = [...p.items].reverse().find((i) => i.type === "next");
+              const last = p.items.filter((i) => i.type === "win" || i.type === "loss").slice(0, 5);
+              return (
+                <article key={`${p.kind}-${p.slug}`} className="card">
+                  <div className="cardtop"><span className="imp">{p.kind}</span><button type="button" onClick={() => save(list.filter((f) => !(f.slug === p.slug && kindOf(f) === p.kind)))}>Unfollow</button></div>
+                  <h3><Link href={`/${p.kind}s/${p.slug}`}>{p.name}</Link></h3>
+                  <p className="explain">{[p.team && `Last played for ${p.team}`, p.rank && `${p.kind === "player" ? "Team " : ""}#${p.rank} in the world`, p.played ? `won ${p.won} of ${p.played} recorded matches` : "no recorded match"].filter(Boolean).join(" · ")}</p>
+                  <p>{next ? <><b>Next:</b> <Link href={next.href}>{next.text}</Link></> : <span className="dim">No match announced in the next 30 days.</span>}</p>
+                  {last.length > 0 && <div className="form">{[...last].reverse().map((i) => <Link key={i.href} href={i.href} className={i.type === "win" ? "w" : "l"} title={i.text} aria-label={i.text}>{i.type === "win" ? "W" : "L"}</Link>)}</div>}
+                </article>
+              );
+            })}
+          </div>
+          <section className="panel"><h2><span>Timeline</span></h2><Timeline items={unique} showWho limit={60} /></section>
+          {teams.length > 0 && <p className="source">To get these by email too, put this line in the .env file: <code>ALERT_TEAMS={teams.join(",")}</code></p>}
+        </>
+      )}
+    </>
+  );
 }

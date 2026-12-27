@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { cache, type ReactNode } from "react";
+import { cache, Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { sql } from "../../lib/db.ts";
 import type { MatchRow, MoveRow } from "../../lib/queries.ts";
 import { LocalTime } from "./Client.tsx";
@@ -67,9 +67,14 @@ export function PageHead({ title, lead, badgeName, person, children }: { title: 
 }
 
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
+  // each cell carries its column name, which phones show instead of the header row
+  const rows = Children.map(children, (row) => !isValidElement(row) ? row : cloneElement(row as ReactElement<{ children?: ReactNode }>, {
+    children: Children.toArray((row as ReactElement<{ children?: ReactNode }>).props.children).map((cell, i) =>
+      isValidElement(cell) && cell.type === "td" ? cloneElement(cell as ReactElement<{ "data-label"?: string }>, { "data-label": head[i] || undefined }) : cell),
+  }));
   return (
     <div className="scroll">
-      <table><thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{children}</tbody></table>
+      <table><thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{rows}</tbody></table>
     </div>
   );
 }

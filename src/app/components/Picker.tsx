@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from "react";
 interface Hit { slug: string; name: string; logo: string | null; hint: string | null }
 
 /** Type part of a name, pick from the list. Submits the chosen slug, or the typed text if nothing was picked. */
-export function Picker({ name, label, type, initial = "", initialText = "" }: { name: string; label: string; type: "team" | "player"; initial?: string; initialText?: string }) {
+export function Picker({ name, label, type, initial = "", initialText = "", onPick }: { name: string; label: string; type: "team" | "player"; initial?: string; initialText?: string; onPick?: (hit: { slug: string; name: string }) => void }) {
   const id = useId();
   const [text, setText] = useState(initialText);
   const [slug, setSlug] = useState(initial);
@@ -22,7 +22,7 @@ export function Picker({ name, label, type, initial = "", initialText = "" }: { 
     return () => { clearTimeout(wait); stop.abort(); };
   }, [text, type, open]);
 
-  const pick = (h: Hit) => { setText(h.name); setSlug(h.slug); setOpen(false); };
+  const pick = (h: Hit) => { setOpen(false); if (onPick) { setText(""); setSlug(""); return onPick(h); } setText(h.name); setSlug(h.slug); };
   const shown = open && hits.length > 0;
   return (
     <label className="picker">{label}

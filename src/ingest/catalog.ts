@@ -16,6 +16,10 @@ export const catalog = {
   id: "wikipedia", name: "Wikipedia introductions", capabilities: ["biographies", "profile links"], requiredEnv: [],
   attribution: "Wikipedia, CC BY-SA 4.0 (links from Wikidata, CC0)", terms: "https://creativecommons.org/licenses/by-sa/4.0/",
   },
+  majors: {
+  id: "majors", name: "Wikipedia Major results (unofficial)", capabilities: ["map scores", "round scores"], requiredEnv: [],
+  attribution: "Wikipedia, CC BY-SA 4.0. Unofficial and possibly wrong.", terms: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
   pandascore: {
   id: "pandascore", name: "PandaScore", capabilities: ["upcoming matches", "running matches", "series scores", "streams"],
   requiredEnv: ["PANDASCORE_TOKEN"], attribution: "Source: PandaScore", terms: "https://www.pandascore.co/terms-and-condition",

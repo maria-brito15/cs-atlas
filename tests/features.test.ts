@@ -105,3 +105,10 @@ test("AC-705/706 links are validated and summaries state only our records", asyn
   assert.match(teamSummary({ name: "A", played: 4, won: 3, lanWon: 1, rank: null, lineup: ["x", "y"] }), /won 3 of 4 .*75%.*not in Valve.*x and y/);
   assert.match(playerSummary({ name: "p", played: 0, won: 0, teams: [], latest: null }), /no recorded match/);
 });
+
+test("AC-1201 article dates share month and year", async () => {
+  const { articleDates } = await import("../src/ingest/majors.ts");
+  assert.deepEqual(articleDates("|start_date=March 17\n|end_date=31, 2024\n"), { from: "2024-03-17", to: "2024-03-31" });
+  assert.deepEqual(articleDates("|start_date=November 30\n|end_date=December 15, 2024\n"), { from: "2024-11-30", to: "2024-12-15" });
+  assert.deepEqual(articleDates("no dates"), { from: null, to: null });
+});

@@ -6,13 +6,13 @@ import { today } from "./dates.ts";
 export const PAGE = 50;
 export interface MatchRow {
   id: number; played_on: string; starts_at: Date | null; status: string; lan: boolean | null; event_name: string | null;
-  score_a: number | null; score_b: number | null; winner: number | null; origin: string; source_url: string | null; stream_url: string | null; verified_at: Date;
+  score_a: number | null; score_b: number | null; games?: any; map_scores?: { map: string | null; a: number; b: number }[] | null; map_source?: string | null; stage_id?: number | null; winner: number | null; origin: string; source_url: string | null; stream_url: string | null; verified_at: Date;
   team_a: number | null; team_b: number | null; a_name: string | null; a_slug: string | null; b_name: string | null; b_slug: string | null;
 }
 const MATCH = sql`SELECT m.*, a.name a_name, a.slug a_slug, b.name b_name, b.slug b_slug
   FROM match m LEFT JOIN team a ON a.id = m.team_a LEFT JOIN team b ON b.id = m.team_b`;
 
-export interface MatchFilter { team?: number; opponent?: number; player?: number; from?: string | null; to?: string | null; status?: string[]; lan?: boolean; page?: number; limit?: number }
+export interface MatchFilter { team?: number; opponent?: number; player?: number; from?: string | null; to?: string | null; status?: string[]; lan?: boolean; event?: string; page?: number; limit?: number }
 
 export async function matches(f: MatchFilter = {}): Promise<MatchRow[]> {
   const status = f.status ?? ["finished"];
@@ -25,6 +25,7 @@ export async function matches(f: MatchFilter = {}): Promise<MatchRow[]> {
     ${f.from ? sql`AND m.played_on >= ${f.from}` : sql``}
     ${f.to ? sql`AND m.played_on <= ${f.to}` : sql``}
     ${f.lan ? sql`AND m.lan` : sql``}
+    ${f.event ? sql`AND m.event_name ILIKE ${like(f.event)}` : sql``}
     ORDER BY ${order} LIMIT ${limit} OFFSET ${((f.page ?? 1) - 1) * limit}`;
 }
 
@@ -42,19 +43,20 @@ export async function playerBySlug(slug: string) {
   return (await sql`SELECT * FROM player WHERE slug = ${slug.replaceAll("\0", "")}`)[0] ?? null;
 }
 
-export const teams = (q: string, pg: number) => sql`
+export const teams = (q: string, pg: number, f: { country?: string; ranked?: boolean; sort?: string } = {}) => sql`
   SELECT t.slug, t.name, t.country, r.position, r.points,
     (SELECT count(*)::int FROM match m WHERE t.id IN (m.team_a, m.team_b) AND m.status = 'finished') played
   FROM team t LEFT JOIN ranking_entry r ON r.team_id = t.id AND r.source = 'vrs' AND r.region = 'global'
     AND r.as_of = (SELECT max(as_of) FROM ranking_entry WHERE region = 'global')
-  ${q ? sql`WHERE t.name ILIKE ${like(q)}` : sql``}
-  ORDER BY r.position NULLS LAST, t.name, t.id LIMIT ${PAGE} OFFSET ${(pg - 1) * PAGE}`;
+  WHERE true ${q ? sql`AND t.name ILIKE ${like(q)}` : sql``} ${f.country ? sql`AND t.country = ${f.country}` : sql``} ${f.ranked ? sql`AND r.position IS NOT NULL` : sql``}
+  ORDER BY ${f.sort === "name" ? sql`t.name` : f.sort === "played" ? sql`played DESC, t.name` : sql`r.position NULLS LAST, t.name`}, t.id LIMIT ${PAGE} OFFSET ${(pg - 1) * PAGE}`;
 
-export const players = (q: string, pg: number) => sql`
+export const players = (q: string, pg: number, f: { country?: string; team?: number; since?: string | null; sort?: string } = {}) => sql`
   SELECT p.slug, p.nickname, p.real_name, p.country, p.uncertain, p.last_seen, t.name team, t.slug team_slug
   FROM player p LEFT JOIN team t ON t.id = p.last_team
-  ${q ? sql`WHERE p.nickname ILIKE ${like(q)} OR p.real_name ILIKE ${like(q)}` : sql``}
-  ORDER BY p.last_seen DESC NULLS LAST, p.nick_key, p.id LIMIT ${PAGE} OFFSET ${(pg - 1) * PAGE}`;
+  WHERE true ${q ? sql`AND (p.nickname ILIKE ${like(q)} OR p.real_name ILIKE ${like(q)})` : sql``} ${f.country ? sql`AND p.country = ${f.country}` : sql``}
+    ${f.team ? sql`AND p.last_team = ${f.team}` : sql``} ${f.since ? sql`AND p.last_seen >= ${f.since}` : sql``}
+  ORDER BY ${f.sort === "name" ? sql`p.nick_key` : sql`p.last_seen DESC NULLS LAST, p.nick_key`}, p.id LIMIT ${PAGE} OFFSET ${(pg - 1) * PAGE}`;
 
 export async function record(f: { team?: number; player?: number }) {
   const [r] = f.team
@@ -104,10 +106,11 @@ export const headToHeadPlayers = async (a: number, b: number) => (await sql`
   JOIN match m ON m.id = x.match_id WHERE x.player_id = ${a} GROUP BY 1`) as unknown as { together: boolean; played: number; a_won: number }[];
 
 export interface MoveRow { player: string; player_slug: string; from_name: string; from_slug: string; to_name: string; to_slug: string; last_at_from: string; first_at_to: string }
-export const moves = (f: { team?: number; player?: number; limit?: number; page?: number } = {}) => sql<MoveRow[]>`
+export const moves = (f: { team?: number; player?: number; limit?: number; page?: number; from?: string | null; to?: string | null } = {}) => sql<MoveRow[]>`
   SELECT p.nickname player, p.slug player_slug, a.name from_name, a.slug from_slug, b.name to_name, b.slug to_slug, r.last_at_from, r.first_at_to
   FROM roster_move r JOIN player p ON p.id = r.player_id JOIN team a ON a.id = r.from_team JOIN team b ON b.id = r.to_team
   WHERE true ${f.team ? sql`AND ${f.team} IN (r.from_team, r.to_team)` : sql``} ${f.player ? sql`AND r.player_id = ${f.player}` : sql``}
+  ${f.from ? sql`AND r.first_at_to >= ${f.from}` : sql``} ${f.to ? sql`AND r.first_at_to <= ${f.to}` : sql``}
   ORDER BY r.first_at_to DESC, p.nick_key, p.id LIMIT ${f.limit ?? PAGE} OFFSET ${((f.page ?? 1) - 1) * (f.limit ?? PAGE)}`;
 
 export const awards = (type: "player" | "organization", id: number) =>
@@ -199,3 +202,6 @@ export async function suggest(type: "team" | "player", q: string) {
     : sql`SELECT p.slug, p.nickname name, NULL logo, t.name hint FROM player p LEFT JOIN team t ON t.id = p.last_team WHERE p.nickname ILIKE ${has}
         ORDER BY p.nickname ILIKE ${start} DESC, p.last_seen DESC NULLS LAST, p.nickname LIMIT 8`;
 }
+
+export const countries = async (table: "team" | "player" | "organization") =>
+  (await sql`SELECT DISTINCT country FROM ${sql(table)} WHERE country IS NOT NULL ORDER BY country`).map((r) => r.country as string);

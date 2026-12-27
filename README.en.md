@@ -167,6 +167,10 @@ Tournament brackets, map scores, player statistics, live data, history before 20
 
 Logos come from PandaScore; profile text from Wikipedia (CC BY-SA 4.0).
 
+## Email alerts
+
+Set `SMTP_*`, `ALERT_EMAIL_TO` and `ALERT_TEAMS` in `.env` (see `.env.example`). Each sync emails the chosen teams' matches in the next 24 hours, their results, and Major matches.
+
 ---
 
 Developed by [Maria Brito](https://mariabdev.netlify.app/)

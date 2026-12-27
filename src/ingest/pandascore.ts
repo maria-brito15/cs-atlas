@@ -1,3 +1,4 @@
+import { depths } from "../lib/bracket.ts";
 import { teamKey } from "../lib/text.ts";
 import { sql } from "../lib/db.ts";
 import { httpsUrl } from "../lib/text.ts";
@@ -12,13 +13,16 @@ export interface PsMatch {
   results: { team_id: number; score: number }[];
   league?: { name: string } | null; serie?: { full_name: string } | null;
   name?: string; number_of_games?: number; tournament?: PsStage | null;
+  games?: { position: number; finished?: boolean; forfeit?: boolean; winner?: { id: number | null } | null }[];
   streams_list?: { raw_url: string; main: boolean; language?: string; official?: boolean }[];
 }
 export interface PsStage {
   id: number; serie_id: number; name: string; tier?: string | null; prizepool?: string | null; type?: string | null;
   has_bracket?: boolean; begin_at?: string | null; end_at?: string | null;
 }
-export interface PsBracketMatch { id: number; name: string; begin_at?: string | null; scheduled_at?: string | null; previous_matches?: { type: string; match_id: number }[] }
+export interface PsBracketMatch {
+  id: number; name: string; begin_at?: string | null; scheduled_at?: string | null; status?: string; winner_id?: number | null;
+  opponents?: { opponent: { id: number; name: string } }[]; results?: { team_id: number; score: number }[]; previous_matches?: { type: string; match_id: number }[] }
 export interface PsStanding { rank: number; wins?: number; losses?: number; team?: { id: number; name: string } }
 
 export async function saveStage(t: PsStage, league: string, serie: string | null) {
@@ -31,12 +35,22 @@ export async function saveStage(t: PsStage, league: string, serie: string | null
 export async function saveStageDetail(stageId: number, bracket: PsBracketMatch[], table: PsStanding[]) {
   const links = bracket.flatMap((m) => (m.previous_matches ?? []).filter((p) => p.type === "winner" || p.type === "loser")
     .map((p) => ({ stage_id: stageId, from_ps: p.match_id, to_ps: m.id, kind: p.type, to_label: m.name, to_at: m.begin_at ?? m.scheduled_at ?? null })));
+  const rounds = depths(bracket.map((m) => ({ id: m.id, label: m.name, previous: m.previous_matches ?? [] })));
+  const nodes = bracket.map((m) => {
+    const [a, b] = [m.opponents?.[0]?.opponent, m.opponents?.[1]?.opponent];
+    const score = (id?: number) => (m.status === "not_started" || id === undefined ? null : m.results?.find((r) => r.team_id === id)?.score ?? null);
+    return { stage_id: stageId, ps_id: m.id, label: m.name, starts_at: m.begin_at ?? m.scheduled_at ?? null, status: m.status ?? null,
+      a_name: a?.name ?? null, b_name: b?.name ?? null, a_score: score(a?.id), b_score: score(b?.id),
+      winner_side: a && m.winner_id === a.id ? "a" : b && m.winner_id === b.id ? "b" : null, depth: rounds.get(m.id) ?? 0 };
+  });
   const ids = await identityIndex();
   const rows: { stage_id: number; team_id: number; rank: number; wins: number | null; losses: number | null }[] = [];
   for (const s of table) if (s.team && Number.isInteger(s.rank))
     rows.push({ stage_id: stageId, team_id: await ids.team(s.team.name, "pandascore"), rank: s.rank, wins: s.wins ?? null, losses: s.losses ?? null });
   await sql.begin(async (tx) => {
     await tx`DELETE FROM bracket_link WHERE stage_id = ${stageId}`;
+    await tx`DELETE FROM bracket_match WHERE stage_id = ${stageId}`;
+    for (const n of nodes) await tx`INSERT INTO bracket_match ${tx(n)} ON CONFLICT DO NOTHING`;
     await tx`DELETE FROM standing WHERE stage_id = ${stageId}`;
     for (const l of links) await tx`INSERT INTO bracket_link ${tx(l)} ON CONFLICT DO NOTHING`;
     for (const r of rows) await tx`INSERT INTO standing ${tx(r)} ON CONFLICT DO NOTHING`;
@@ -91,7 +105,10 @@ export async function savePandaMatches(list: PsMatch[]): Promise<number> {
     const order = (x: { main: boolean; language: string | null }) => (x.main ? 0 : x.language === "pt" ? 1 : x.language === "en" ? 2 : 3);
     const streams = (m.streams_list ?? []).flatMap((x) => { const url = httpsUrl(x.raw_url); return url ? [{ url, language: x.language ?? null, official: !!x.official, main: !!x.main }] : []; })
       .sort((x, y) => order(x) - order(y)).slice(0, 8);
+    const maps = (m.games ?? []).filter((g) => g.finished && g.winner?.id != null && (g.winner.id === a?.id || g.winner.id === b?.id))
+      .sort((x, y) => x.position - y.position).map((g) => ({ n: g.position, winner: g.winner!.id === a!.id ? ta : tb, forfeit: !!g.forfeit }));
     const row = {
+      games: sql.json(maps),
       streams: sql.json(streams),
       stage_id: m.tournament?.id ?? null, label: m.name ?? null, best_of: m.number_of_games ?? null,
       dedup_key: `pandascore:${m.id}`, played_on: at.slice(0, 10), starts_at: at, status, team_a: ta, team_b: tb,

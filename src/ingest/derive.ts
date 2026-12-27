@@ -44,7 +44,7 @@ export function orgFor(teamName: string, orgs: Map<string, number>): { id: numbe
  */
 export async function mergeSources(): Promise<number> {
   return sql.begin(async (tx) => {
-    const pairs = await tx`SELECT p.id p, v.id v, p.team_a = v.team_a same_order, p.score_a, p.score_b, p.event_name
+    const pairs = await tx`SELECT p.id p, v.id v, p.team_a = v.team_a same_order, p.score_a, p.score_b, p.event_name, p.games::text games
       FROM match p JOIN match v ON v.origin = 'vrs' AND v.winner = p.winner AND v.played_on BETWEEN p.played_on - 1 AND p.played_on + 1
         AND least(v.team_a, v.team_b) = least(p.team_a, p.team_b) AND greatest(v.team_a, v.team_b) = greatest(p.team_a, p.team_b)
       WHERE p.origin = 'pandascore' AND p.status = 'finished' ORDER BY abs(v.played_on - p.played_on), p.id, v.id`;
@@ -57,7 +57,7 @@ export async function mergeSources(): Promise<number> {
       if (taken.score_a !== null && pairs.some((o) => o.p === m.p && o.v !== m.v && !used.has(o.v))) continue;
       used.add(m.p).add(m.v);
       await tx`UPDATE match SET score_a = ${m.same_order ? m.score_a : m.score_b}, score_b = ${m.same_order ? m.score_b : m.score_a},
-        event_name = ${m.event_name} WHERE id = ${m.v}`;
+        event_name = ${m.event_name}, games = ${m.games}::jsonb WHERE id = ${m.v}`;
       await tx`DELETE FROM match WHERE id = ${m.p}`;
       merged++;
     }

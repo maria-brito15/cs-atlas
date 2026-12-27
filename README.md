@@ -167,6 +167,10 @@ A página `/analysis` mostra uma estimativa de favorito e um ranking calculados 
 
 Logos vêm da PandaScore; textos de perfil, da Wikipédia (CC BY-SA 4.0).
 
+## Alertas por e-mail
+
+Preencha `SMTP_*`, `ALERT_EMAIL_TO` e `ALERT_TEAMS` no `.env` (veja `.env.example`). A cada sincronização o projeto envia um resumo com as partidas dos times escolhidos nas próximas 24 horas, os resultados deles e as partidas de Major.
+
 ---
 
 Desenvolvido por [Maria Brito](https://mariabdev.netlify.app/)

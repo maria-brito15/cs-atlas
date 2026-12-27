@@ -26,6 +26,21 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       </PageHead>
       {m.stream_url && <p><a href={m.stream_url} rel="noopener noreferrer">Official broadcast ↗</a></p>}
       {(m.status === "scheduled" || m.status === "running") && m.starts_at && <div className="cards">{(await upcomingDetailed({ id: m.id })).map((d) => <MatchCard key={d.id} m={d} />)}</div>}
+      {m.map_scores && (
+        <div className="panel"><h2><span>Map and round scores</span></h2>
+          <p><span className="unofficial">Unofficial · may not be 100% correct</span></p>
+          <table><thead><tr><th scope="col">Map</th><th scope="col">{m.a_name}</th><th scope="col">{m.b_name}</th></tr></thead>
+            <tbody>{m.map_scores.map((x, i) => <tr key={i}><th scope="row">{x.map ?? `Map ${i + 1}`}</th><td className={x.a > x.b ? "up" : "dim"}>{x.a}</td><td className={x.b > x.a ? "up" : "dim"}>{x.b}</td></tr>)}</tbody></table>
+          <p className="source">Rounds won per map, from <a href={m.map_source!} rel="noopener noreferrer">this Wikipedia article</a> (CC BY-SA 4.0).</p>
+        </div>
+      )}
+      {!m.map_scores && m.games?.length > 0 && (
+        <div className="panel"><h2><span>Map by map</span></h2>
+          <ol>{m.games.map((g: { n: number; winner: number; forfeit: boolean }) => <li key={g.n}>Map {g.n}: <strong>{g.winner === m.team_a ? m.a_name : m.b_name}</strong> won{g.forfeit && " (forfeit)"}</li>)}</ol>
+          <p className="source">Map names and round scores are not included in our data plan.</p>
+        </div>
+      )}
+      {m.stage_id && <p><Link className="button" href={`/brackets/${m.stage_id}`}>See the bracket and stage</Link></p>}
       <div className="grid">
         {[[m.team_a, m.a_name], [m.team_b, m.b_name]].filter(([teamId]) => teamId !== null).map(([teamId, name]) => {
           const five = m.lineup.filter((p) => p.team_id === teamId);

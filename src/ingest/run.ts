@@ -3,6 +3,7 @@ import { sql } from "../lib/db.ts";
 import { providers } from "./registry.ts";
 import { runProviders } from "./runner.ts";
 import { derive } from "./derive.ts";
+import { notify } from "./notify.ts";
 import { migrate } from "./migrate.ts";
 
 const args = process.argv.slice(2);
@@ -18,6 +19,12 @@ await migrate();
 do {
   await runProviders(list);
   console.log("derived", await derive());
+  try {
+    const n = await notify();
+    if (n) console.log(`emailed ${n} match updates`);
+  } catch (e) {
+    console.error("email failed:", e instanceof Error ? e.message : e);
+  }
   if (wait) await new Promise((r) => setTimeout(r, wait));
 } while (wait);
 await sql.end();

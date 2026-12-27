@@ -132,3 +132,63 @@ test("AC-702/703 suggestions rank prefixes first; ambiguous names get no logo", 
   assert.equal(hits[0].name, "Alpha");
   assert.equal((await suggest("team", "%")).length, 0);
 });
+
+test("AC-803 list filters combine", async () => {
+  const { teams, players, matches, moves } = await import("../src/lib/queries.ts");
+  assert.ok((await teams("", 1, { ranked: true })).every((t) => t.position !== null));
+  assert.equal((await teams("Alpha", 1, { country: "Nowhere" })).length, 0);
+  assert.equal((await players("", 1, { since: "2999-01-01" })).length, 0);
+  assert.equal((await matches({ event: "no such event" })).length, 0);
+  assert.equal((await moves({ from: "2999-01-01" })).length, 0);
+});
+
+test("AC-901/902 followed matches are emailed once, only when configured, and retried after a failure", async () => {
+  const { savePandaMatches } = await import("../src/ingest/pandascore.ts");
+  const { notify } = await import("../src/ingest/notify.ts");
+  await savePandaMatches([{ id: 950, status: "not_started", begin_at: new Date(Date.now() + 3_600_000).toISOString(), scheduled_at: null, winner_id: null, results: [],
+    opponents: [{ opponent: { id: 1, name: "Alpha" } }, { opponent: { id: 3, name: "Charlie" } }] }]);
+  const env = { SMTP_HOST: "h", SMTP_USER: "u@example.test", SMTP_PASS: "p", ALERT_EMAIL_TO: "me@example.test", ALERT_TEAMS: "alpha" };
+  const out: { text: string }[] = [];
+  const send = async (m: { text: string }) => void out.push(m);
+  assert.equal(await notify({}, send), 0);
+  await assert.rejects(notify(env, async () => { throw new Error("down"); }));
+  assert.ok((await notify(env, send)) >= 1);
+  assert.match(out[0].text, /Alpha vs Charlie/);
+  assert.equal(await notify(env, send), 0);
+  assert.equal(out.length, 1);
+});
+
+test("AC-1002 a timeline is in date order and covers coming and past matches", async () => {
+  const { profile } = await import("../src/lib/timeline.ts");
+  const t = (await profile("team", "alpha"))!;
+  assert.ok(t.items.some((i) => i.type === "next") && t.items.some((i) => i.type === "win" || i.type === "loss"));
+  assert.deepEqual(t.items.map((i) => i.date), [...t.items.map((i) => i.date)].sort().reverse());
+  assert.equal(await profile("player", "no-such"), null);
+});
+
+test("AC-1101/1102 map winners and bracket rounds are stored", async () => {
+  const { savePandaMatches, saveStageDetail } = await import("../src/ingest/pandascore.ts");
+  const opponents = [{ opponent: { id: 1, name: "Alpha" } }, { opponent: { id: 3, name: "Charlie" } }];
+  await savePandaMatches([{ id: 960, status: "finished", begin_at: "2024-01-05T10:00:00Z", scheduled_at: null, winner_id: 1, results: [], opponents,
+    games: [{ position: 2, finished: true, winner: { id: 3 } }, { position: 1, finished: true, winner: { id: 1 } }, { position: 3, finished: false }] }]);
+  const [m] = await sql`SELECT games, team_a, team_b FROM match WHERE dedup_key = 'pandascore:960'`;
+  assert.deepEqual(m.games.map((g: { n: number; winner: number }) => [g.n, g.winner]), [[1, m.team_a], [2, m.team_b]]);
+  await saveStageDetail(71, [{ id: 1, name: "Upper Bracket Semifinal: A vs B", opponents, winner_id: 1, status: "finished" },
+    { id: 2, name: "Upper Bracket Final: TBD vs TBD", previous_matches: [{ type: "winner", match_id: 1 }] }], []);
+  const rows = await sql`SELECT depth, a_name, winner_side FROM bracket_match WHERE stage_id = 71 ORDER BY ps_id`;
+  assert.deepEqual(rows.map((r) => [r.depth, r.a_name, r.winner_side]), [[0, "Alpha", "a"], [1, null, null]]);
+});
+
+test("AC-1201/1203 Wikipedia scores are parsed, oriented and refused when the winner disagrees", async () => {
+  const { parseArticle, attach } = await import("../src/ingest/majors.ts");
+  const { savePandaMatches } = await import("../src/ingest/pandascore.ts");
+  await savePandaMatches([{ id: 970, status: "finished", begin_at: "2023-03-02T10:00:00Z", scheduled_at: null, winner_id: 1, results: [],
+    opponents: [{ opponent: { id: 1, name: "Alpha" } }, { opponent: { id: 3, name: "Charlie" } }] }]);
+  const text = (x: number, y: number) => `{{Esports match\n| date = March 2 | year = 2023\n| team1 = [[X|Charlie]] | team1score = 0\n| team2 = Alpha | team2score = 1\n| map1 = Nuke | map1team1score = ${x} | map1team2score = ${y}\n}}`;
+  assert.equal(await attach(parseArticle(text(13, 7)), "u"), 0); // says Charlie won, the record says Alpha
+  assert.equal(await attach(parseArticle(text(7, 13)), "u"), 1);
+  const [m] = await sql`SELECT m.map_scores, a.name a FROM match m JOIN team a ON a.id = m.team_a WHERE dedup_key = 'pandascore:970'`;
+  assert.deepEqual(m.map_scores, [{ map: "Nuke", ...(m.a === "Alpha" ? { a: 13, b: 7 } : { a: 7, b: 13 }) }]);
+  const bracket = parseArticle("{{8TeamBracket\n| RD3-team1 = [[A|Spirit]]\n| RD3-score1-1= 13\n| RD3-score1-2= —\n| RD3-team2 = G2\n| RD3-score2-1= 9\n}}");
+  assert.deepEqual(bracket.series, [{ a: "Spirit", b: "G2", date: null, maps: [{ map: null, a: 13, b: 9 }] }]);
+});

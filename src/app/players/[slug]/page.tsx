@@ -4,6 +4,8 @@ import { sql } from "../../../lib/db.ts";
 import { awards, matches, moves, playerBySlug, playerByYear, playerStints, record, teammates } from "../../../lib/queries.ts";
 import { parts } from "../../../lib/dates.ts";
 import { page, type Search } from "../../../lib/params.ts";
+import { Timeline } from "../../components/Timeline.tsx";
+import { profile } from "../../../lib/timeline.ts";
 import { About } from "../../components/About.tsx";
 import { playerSummary } from "../../../lib/summary.ts";
 import { FollowButton } from "../../components/Client.tsx";
@@ -39,6 +41,7 @@ export default async function Player({ params, searchParams }: Props) {
       </PageHead>
       {p.uncertain && <p className="warn">Identity uncertain: this nickname played for two teams on the same day, so records below may mix different people.</p>}
       <dl className="stats"><Stat label="Matches" value={rec.played} /><Stat label="Won" value={rec.won} /><Stat label="Win rate" value={pct(rec.won, rec.played)} /><Stat label="LAN wins" value={rec.lan_won} /></dl>
+      <Panel title="Timeline"><Timeline items={(await profile("player", p.slug))?.items ?? []} limit={20} /></Panel>
       <About type="player" id={p.id} written={playerSummary({ name: p.nickname, played: rec.played, won: rec.won, teams: stints.map((s) => s.name), latest: stints[0]?.name ?? null })} />
       <div className="grid">
         <Panel title="Teams observed in match lineups">

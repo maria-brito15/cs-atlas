@@ -60,6 +60,7 @@ export function MatchCard({ m }: { m: DetailedMatch }) {
         </dl>
       )}
       {m.stage && !m.stage.has_bracket && <p className="explain">This stage is a table: every result counts, and the best-placed teams move on.{tableRows.length > 0 && <> Now: {tableRows.map((t) => `${t.name} #${t.rank}${t.wins != null ? ` (${t.wins} wins, ${t.losses} losses)` : ""}`).join(", ")}.</>}</p>}
+      {m.bracketKnown && m.stage && <p className="explain"><Link href={`/brackets/${m.stage.ps_id}`}>See the full bracket →</Link></p>}
       {m.stages.length > 1 && (
         <ol className="path" aria-label="Stages of this tournament">
           {m.stages.map((s) => <li key={s.ps_id} aria-current={s.ps_id === m.stage_id ? "step" : undefined}>{s.name}{s.starts_at && <small>{today(s.starts_at).slice(5).split("-").reverse().join("/")}</small>}</li>)}

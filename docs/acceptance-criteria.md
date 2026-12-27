@@ -142,3 +142,54 @@ rebuilt; a test now guards it.
 | AC-605 | PASS | screenshot |
 | AC-701, 702 | PASS | e2e and a scripted Firefox run: typing, Enter, Escape |
 | AC-703..706 | PASS | unit and integration tests; 784 logos, 154 introductions, 15 Steam profiles |
+
+# Iteration 9 (requested)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-801 | Text is larger (body about 17px) and follows the browser's font-size setting | screenshot |
+| AC-802 | No page scrolls sideways from 320px to 2560px wide; tables stack on phones | scripted Firefox run |
+| AC-803 | Long lists have filters that combine, survive paging and can be cleared | integration + e2e |
+
+# Iteration 10 (requested mid-work)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-901 | With SMTP settings, a sync emails followed teams' coming matches (next 24h), their results and Majors, each only once | integration with a fake sender |
+| AC-902 | Without settings nothing is sent; a failed send is retried next run; no password is logged | integration |
+
+# Iteration 11 (requested mid-work)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-1001 | A Following page shows, for each followed team or player: record, ranking, next match and last results; follows can be added and removed there | scripted Firefox run |
+| AC-1002 | A timeline lists coming matches, results, roster moves, ranking changes and awards in date order, on that page and on each profile | integration + screenshot |
+
+# Iteration 12 (requested mid-work)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-1101 | A match shows the winner of each map when the source gives it | integration |
+| AC-1102 | A tournament bracket is drawn round by round, upper, lower and final, with TBD where undecided | integration + screenshot |
+| AC-1103 | Map names, round scores, player statistics | BLOCKED: HTTP 403 on the current PandaScore plan |
+| AC-1104 | Officially announced transfers | BLOCKED: no authorised source |
+
+# Iteration 13 (requested)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-1201 | Map names (where given) and round scores from Wikipedia's Major articles attach to the right match, with teams in the right order | fixture test + real import |
+| AC-1202 | They are labelled unofficial and possibly wrong, with a link and licence | screenshot |
+| AC-1203 | A score that contradicts the recorded winner is not attached | unit |
+
+## Results for iterations 9 to 13
+
+| ID | Status | Evidence |
+|----|--------|----------|
+| AC-801..803 | PASS | screenshots; 23 pages at 6 widths without sideways scroll; integration and e2e |
+| AC-901, 902 | PASS with a fake sender | no real email has been sent: no SMTP account configured |
+| AC-1001, 1002 | PASS | scripted Firefox run and integration test |
+| AC-1101, 1102 | PASS | integration tests, real data |
+| AC-1103 | PARTIAL | map and round scores for 269 Major matches from Wikipedia; player statistics still unavailable |
+| AC-1104 | BLOCKED | no authorised source |
+| AC-1201..1203 | PASS | fixture tests, real import, screenshot |

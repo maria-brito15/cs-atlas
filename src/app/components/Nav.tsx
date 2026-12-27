@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 const MENUS: [string, [string, string][]][] = [
-  ["Matches", [["upcoming", "Schedule"], ["matches", "Results"], ["calendar", "Calendar"], ["events", "Tournaments"]]],
+  ["Matches", [["upcoming", "Schedule"], ["matches", "Results"], ["calendar", "Calendar"], ["events", "Tournaments"], ["brackets", "Brackets"]]],
   ["Teams & players", [["teams", "Teams"], ["players", "Players"], ["organizations", "Organizations"], ["transfers", "Transfers"]]],
   ["Analysis", [["analysis", "Our analysis"], ["rankings", "World rankings"], ["compare", "Compare"]]],
   ["Learn", [["guide", "Beginner's guide"], ["news", "News"], ["coverage", "Data coverage"]]],
@@ -26,6 +26,7 @@ export function Nav() {
   return (
     <nav aria-label="Primary" ref={ref}>
       <Link href="/" aria-current={path === "/" ? "page" : undefined}>Home</Link>
+      <Link href="/following" aria-current={on("following") ? "page" : undefined}>Following</Link>
       {MENUS.map(([title, items]) => (
         <details key={title} onToggle={(e) => { if (e.currentTarget.open) close(e.currentTarget); }}>
           <summary className={items.some(([p]) => on(p)) ? "on" : undefined}>{title}</summary>
