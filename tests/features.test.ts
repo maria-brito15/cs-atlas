@@ -51,5 +51,13 @@ test("badges and flags never guess", async () => {
   assert.equal(badge("Natus Vincere").initials, "NV");
   assert.equal(badge("Team Spirit").initials, "SP");
   assert.equal(flag("Brazil"), "🇧🇷");
+  assert.equal(flag("Germany"), "🇩🇪"); // not the retired East German code
   assert.equal(flag("Atlantis"), "");
+});
+test("AC-301 the limit is per client and resets", async () => {
+  const { createLimiter, clientKey } = await import("../src/lib/rate-limit.ts");
+  const hit = createLimiter(2, 1000);
+  assert.deepEqual([hit("a", 0), hit("a", 1), hit("a", 2), hit("b", 3)], [0, 0, 1, 0]);
+  assert.equal(hit("a", 1000), 0);
+  assert.equal(clientKey("6.6.6.6, 10.0.0.1"), "10.0.0.1");
 });

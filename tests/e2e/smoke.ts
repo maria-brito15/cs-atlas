@@ -58,3 +58,14 @@ test("AC-106 admin is closed", async () => {
   assert.equal(r.status, process.env.ADMIN_TOKEN ? 401 : 404);
   assert.doesNotMatch(r.text, /Sync runs/);
 });
+test("AC-301/302 rate limit answers 429 for one client only; health is terse", async () => {
+  const hit = (ip: string) => fetch(`${BASE}/api/updates`, { headers: { "x-forwarded-for": ip } });
+  let last = await hit("203.0.113.9");
+  for (let i = 0; i < 700 && last.status === 200; i++) last = await hit("203.0.113.9");
+  assert.equal(last.status, 429);
+  assert.ok(Number(last.headers.get("retry-after")) > 0);
+  assert.equal((await hit("203.0.113.10")).status, 200);
+  const h = JSON.parse((await get("/api/health")).text);
+  assert.equal(h.ok, true);
+  assert.ok(h.secondsSinceSync.vrs >= 0);
+});

@@ -1,3 +1,4 @@
+import { today } from "../../../lib/dates.ts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { match } from "../../../lib/queries.ts";
@@ -34,7 +35,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
         })}
       </div>
       <Panel title="Maps, scores and player statistics"><Empty>Unavailable: no connected source provides them.</Empty></Panel>
-      <Source>Source: {m.origin === "pandascore" ? "PandaScore" : "Valve Regional Standings"}. Last verified {m.verified_at.toISOString().slice(0, 10)}. {m.source_url && <a href={m.source_url} rel="noopener noreferrer">Original snapshot ↗</a>}</Source>
+      <Source>Source: {m.origin === "pandascore" ? "PandaScore" : "Valve Regional Standings"}. Last verified <Day d={today(m.verified_at)} inline />. {m.source_url && <a href={m.source_url} rel="noopener noreferrer">Original snapshot ↗</a>}</Source>
     </>
   );
 }

@@ -144,7 +144,8 @@ docs/               # research, architecture, criteria and permission requests
 - Security headers and a content security policy
 - `/admin` does not exist without a token; constant-time comparison
 - No user accounts: favourites stay in the browser
-- No request rate limiting yet: do not expose it without a proxy
+- Per-client rate limit (`RATE_LIMIT`, 600 a minute). The address comes from `X-Forwarded-For`, so it only truly protects behind a reverse proxy
+- `/api/health` for monitoring, without error details
 
 ## Tests
 
@@ -156,7 +157,7 @@ pnpm test:e2e                                        # needs imported data
 
 ## Future improvements
 
-Tournament brackets, map scores, player statistics, live data, history before 2024, e-mail or push notifications, rate limiting, monitoring and continuous integration. Some of this depends on access to new sources.
+Tournament brackets, map scores, player statistics, live data, history before 2024, e-mail or push notifications and monitoring alerts. Some of this depends on access to new sources.
 
 ---
 

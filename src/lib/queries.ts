@@ -109,7 +109,7 @@ export const moves = (f: { team?: number; player?: number; limit?: number; page?
   ORDER BY r.first_at_to DESC, p.nick_key, p.id LIMIT ${f.limit ?? PAGE} OFFSET ${((f.page ?? 1) - 1) * (f.limit ?? PAGE)}`;
 
 export const awards = (type: "player" | "organization", id: number) =>
-  sql`SELECT name, year, source_url FROM award WHERE entity_type = ${type} AND entity_id = ${id} ORDER BY year DESC NULLS LAST, name`;
+  sql`SELECT DISTINCT name, year, source_url FROM award WHERE entity_type = ${type} AND entity_id = ${id} ORDER BY year DESC NULLS LAST, name`;
 
 /** Latest finished and scheduled matches of followed teams and players, for the opt-in alerts. */
 export async function updates(teamSlugs: string[], playerSlugs: string[]) {

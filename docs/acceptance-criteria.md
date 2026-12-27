@@ -65,3 +65,20 @@ Preserve: AC-001..AC-012 stay passing; imported data is migrated, not dropped.
 
 Correction: the first import treated Wikidata's "esports" item as Counter-Strike and brought in other games. Fixed and
 rebuilt; a test now guards it.
+
+# Iteration 4 (remaining work that needs no permission)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-301 | A client over the limit on pages or the API gets 429 with Retry-After; others are unaffected | unit + e2e |
+| AC-302 | /api/health reports database reachability and age of each source's last success, without error details | e2e |
+| AC-303 | A CI workflow runs typecheck, tests and build against PostgreSQL | same commands locally; first run needs a push |
+| AC-304 | Pages not yet inspected have no layout defect at 390px or desktop | screenshots |
+
+## Results for iteration 4
+
+| ID | Status | Evidence |
+|----|--------|----------|
+| AC-301, AC-302 | PASS | `pnpm test` 21/21, `pnpm test:e2e` 24/24 |
+| AC-303 | PARTIAL | typecheck, tests and build pass locally; the workflow has not run on GitHub |
+| AC-304 | PASS | 390px screenshots of ten pages; team-name wrapping and the German flag fixed. Desktop width of these pages not inspected |

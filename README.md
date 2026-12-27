@@ -144,7 +144,8 @@ docs/               # pesquisa, arquitetura, critérios e pedidos de permissão
 - Cabeçalhos de segurança e política de conteúdo (CSP)
 - `/admin` inexistente sem token e comparação em tempo constante
 - Sem contas de usuário: favoritos ficam no navegador
-- Ainda não há limite de requisições: não exponha sem um proxy
+- Limite de requisições por cliente (`RATE_LIMIT`, 600 por minuto). O endereço vem de `X-Forwarded-For`, então só protege de fato atrás de um proxy reverso
+- `/api/health` para monitoramento, sem detalhes de erro
 
 ## Testes
 
@@ -156,7 +157,7 @@ pnpm test:e2e                                        # precisa de dados importad
 
 ## Melhorias futuras
 
-Chaves de torneios, placares por mapa, estatísticas individuais, dados ao vivo, histórico anterior a 2024, notificações por e-mail ou push, limite de requisições, monitoramento e integração contínua. Parte disso depende de acesso a novas fontes.
+Chaves de torneios, placares por mapa, estatísticas individuais, dados ao vivo, histórico anterior a 2024, notificações por e-mail ou push e alertas de monitoramento. Parte disso depende de acesso a novas fontes.
 
 ---
 

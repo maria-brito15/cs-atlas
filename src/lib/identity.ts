@@ -15,7 +15,7 @@ for (let i = 0; i < 26; i++) for (let j = 0; j < 26; j++) {
   const name = names.of(code);
   if (name && !codes.has(name)) codes.set(name, code);
 }
-for (const [name, code] of [["United States of America", "US"], ["People's Republic of China", "CN"], ["Russian Federation", "RU"], ["Czech Republic", "CZ"], ["Turkey", "TR"], ["Kingdom of Denmark", "DK"], ["Kingdom of the Netherlands", "NL"]]) codes.set(name, code);
+for (const [name, code] of [["United States of America", "US"], ["People's Republic of China", "CN"], ["Russian Federation", "RU"], ["Germany", "DE"], ["Czech Republic", "CZ"], ["Turkey", "TR"], ["Kingdom of Denmark", "DK"], ["Kingdom of the Netherlands", "NL"]]) codes.set(name, code);
 
 /** Flag emoji for a country name, or "" when the name is not recognised. */
 export function flag(country: string | null | undefined): string {

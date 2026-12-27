@@ -11,4 +11,5 @@ flowchart LR
 ```
 
 A failing provider is logged in `sync_run` and the rest continue. Existing data stays, with its verification date.
-Not in place: rate limiting on the web app, backups, metrics/alerting (only `sync_run` history), CI.
+Rate limit per process in `src/proxy.ts`; `/api/health`; `scripts/backup.sh` (manual); CI in `.github/workflows/ci.yml`.
+Not in place: scheduled backups, metrics and alerting.
