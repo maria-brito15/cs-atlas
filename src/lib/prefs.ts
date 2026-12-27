@@ -11,7 +11,7 @@ export function newAlerts(rows: Update[], seen: string[] | null) {
 }
 
 /** Saved order first, then panels the preference does not know; unknown ids are dropped. */
-export function arrange(ids: string[], prefs: { id: string; hidden?: boolean }[]) {
+export function arrange(ids: string[], prefs: { id: string; hidden?: boolean; wide?: boolean }[], off: string[] = []) {
   const kept = prefs.filter((p, i) => ids.includes(p.id) && prefs.findIndex((x) => x.id === p.id) === i);
-  return [...kept, ...ids.filter((id) => !kept.some((k) => k.id === id)).map((id) => ({ id, hidden: false }))];
+  return [...kept, ...ids.filter((id) => !kept.some((k) => k.id === id)).map((id) => ({ id, hidden: off.includes(id) }))];
 }

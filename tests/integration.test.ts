@@ -192,3 +192,8 @@ test("AC-1201/1203 Wikipedia scores are parsed, oriented and refused when the wi
   const bracket = parseArticle("{{8TeamBracket\n| RD3-team1 = [[A|Spirit]]\n| RD3-score1-1= 13\n| RD3-score1-2= —\n| RD3-team2 = G2\n| RD3-score2-1= 9\n}}");
   assert.deepEqual(bracket.series, [{ a: "Spirit", b: "G2", date: null, maps: [{ map: null, a: 13, b: 9 }] }]);
 });
+
+test("AC-1302 every home figure query runs", async () => {
+  const h = await import("../src/lib/home.ts");
+  await Promise.all([h.upsets(), h.streaks(), h.busiestWinners(), h.mapPicks(), h.thisDay(), h.recentBrackets(), h.spotlight()]);
+});

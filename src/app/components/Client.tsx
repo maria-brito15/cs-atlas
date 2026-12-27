@@ -88,29 +88,71 @@ export function SavedFilters() {
 }
 
 /** Home panels can be hidden and reordered; the choice stays in this browser. */
-export function Dashboard({ panels }: { panels: { id: string; title: string; node: ReactNode }[] }) {
-  const [prefs, save] = useStored<{ id: string; hidden?: boolean }>("csatlas.home", (x) => typeof x?.id === "string");
+export function Dashboard({ panels }: { panels: { id: string; title: string; node: ReactNode; off?: boolean; wide?: boolean }[] }) {
+  const [prefs, save] = useStored<{ id: string; hidden?: boolean; wide?: boolean }>("csatlas.home", (x) => typeof x?.id === "string");
   const [editing, setEditing] = useState(false);
-  const order = arrange(panels.map((p) => p.id), prefs);
-  const swap = (i: number, j: number) => { const next = [...order]; [next[i], next[j]] = [next[j], next[i]]; save(next); };
+  const by = new Map(panels.map((p) => [p.id, p]));
+  const order = arrange(panels.map((p) => p.id), prefs, panels.filter((p) => p.off).map((p) => p.id))
+    .map((o: { id: string; hidden?: boolean; wide?: boolean }) => ({ ...o, wide: o.wide ?? !!by.get(o.id)!.wide }));
+  const shown = order.filter((o) => !o.hidden);
+  const rest = order.filter((o) => o.hidden);
+  const set = (id: string, change: { hidden?: boolean; wide?: boolean }) => save(order.map((x) => (x.id === id ? { ...x, ...change } : x)));
+  // moves among the visible panels, so one press always changes what is on screen
+  const move = (id: string, step: number) => {
+    const other = shown[shown.findIndex((x) => x.id === id) + step];
+    const next = [...order];
+    const [i, j] = [next.findIndex((x) => x.id === id), next.findIndex((x) => x.id === other.id)];
+    [next[i], next[j]] = [next[j], next[i]];
+    save(next);
+  };
   return (
     <>
-      <p><button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? "Done" : "Customize layout"}</button></p>
+      <p className="customize"><button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? "✓ Done" : "✎ Customize home"}</button>
+        {editing && <button type="button" onClick={() => save([])}>Reset to default</button>}</p>
       {editing && (
-        <ol className="panel">{order.map((o, i) => {
-          const title = panels.find((p) => p.id === o.id)!.title;
-          return (
-            <li key={o.id}>
-              <label><input type="checkbox" checked={!o.hidden} onChange={() => save(order.map((x) => (x.id === o.id ? { ...x, hidden: !x.hidden } : x)))} /> {title}</label>{" "}
-              <button type="button" disabled={i === 0} onClick={() => swap(i, i - 1)} aria-label={`Move ${title} up`}>↑</button>{" "}
-              <button type="button" disabled={i === order.length - 1} onClick={() => swap(i, i + 1)} aria-label={`Move ${title} down`}>↓</button>
-            </li>
-          );
-        })}</ol>
+        <section className="panel">
+          <h2><span>Add to your home</span></h2>
+          {rest.length ? <ul className="chips">{rest.map((o) => <li key={o.id}><button type="button" onClick={() => save([...order.filter((x) => x.id !== o.id), { ...o, hidden: false }])}>+ {by.get(o.id)!.title}</button></li>)}</ul> : <p className="empty">Everything is already on your home.</p>}
+        </section>
       )}
-      <div className="grid">{order.filter((o) => !o.hidden).map((o) => <div key={o.id}>{panels.find((p) => p.id === o.id)!.node}</div>)}</div>
+      <div className="grid home">
+        {shown.map((o, i) => {
+          const panel = by.get(o.id)!;
+          return (
+            <div key={o.id} className={o.wide ? "wide" : undefined}>
+              {editing && (
+                <div className="tools" role="group" aria-label={panel.title}>
+                  <b>{panel.title}</b>
+                  <button type="button" disabled={i === 0} onClick={() => move(o.id, -1)} aria-label={`Move ${panel.title} earlier`}>←</button>
+                  <button type="button" disabled={i === shown.length - 1} onClick={() => move(o.id, 1)} aria-label={`Move ${panel.title} later`}>→</button>
+                  <button type="button" aria-pressed={o.wide} onClick={() => set(o.id, { wide: !o.wide })}>Full width</button>
+                  <button type="button" onClick={() => set(o.id, { hidden: true })} aria-label={`Remove ${panel.title}`}>✕ Remove</button>
+                </div>
+              )}
+              {panel.node}
+            </div>
+          );
+        })}
+      </div>
+      {!shown.length && <p className="empty">Your home is empty. Press Customize home to add panels.</p>}
     </>
   );
+}
+
+/** Next match of each followed team or player. */
+export function MyNext() {
+  const [list] = useFollowed();
+  const [found, setFound] = useState<Profile[] | null>(null);
+  const query = new URLSearchParams();
+  for (const f of list) if (kindOf(f) !== "event") query.append(kindOf(f), f.slug);
+  const qs = query.toString();
+  useEffect(() => {
+    if (!qs) return setFound([]);
+    fetch(`/api/feed?${qs}`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setFound).catch(() => {});
+  }, [qs]);
+  if (!qs) return <p className="empty">Follow a team or player to see their next match here.</p>;
+  if (!found) return <p className="empty">Loading…</p>;
+  return <ul className="list">{found.map((p) => { const next = [...p.items].reverse().find((i) => i.type === "next"); return <li key={p.slug}><div><Link href={`/${p.kind}s/${p.slug}`}>{p.name}</Link><small>{next ? <><Link href={next.href}>{next.text}</Link> · {next.date}</> : "No match announced"}</small></div></li>; })}</ul>;
 }
 
 const THEMES = [["auto", "Auto"], ["dark", "Dark"], ["light", "Light"], ["ct", "Counter-Terrorist"], ["t", "Terrorist"], ["neon", "Neon"], ["sakura", "Sakura"], ["contrast", "High contrast"]];

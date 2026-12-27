@@ -112,3 +112,8 @@ test("AC-1201 article dates share month and year", async () => {
   assert.deepEqual(articleDates("|start_date=November 30\n|end_date=December 15, 2024\n"), { from: "2024-11-30", to: "2024-12-15" });
   assert.deepEqual(articleDates("no dates"), { from: null, to: null });
 });
+
+test("AC-1301 optional panels stay off until chosen, and a choice is kept", () => {
+  assert.deepEqual(arrange(["a", "b"], [], ["b"]), [{ id: "a", hidden: false }, { id: "b", hidden: true }]);
+  assert.deepEqual(arrange(["a", "b"], [{ id: "b", hidden: false, wide: true }], ["b"])[0], { id: "b", hidden: false, wide: true });
+});

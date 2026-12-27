@@ -3,7 +3,8 @@ import Link from "next/link";
 import { sql } from "../lib/db.ts";
 import { matches, moves, ranking, rankingDates, upcoming } from "../lib/queries.ts";
 import { Badge, DateTile, Day, Empty, MOVES_NOTE, MatchList, Moves, PageHead, Panel, Source, Table, TeamLink } from "./components/ui.tsx";
-import { Alerts, Dashboard, Following } from "./components/Client.tsx";
+import { extraPanels } from "./components/HomePanels.tsx";
+import { Alerts, Dashboard, Following, MyNext } from "./components/Client.tsx";
 
 export default async function Home() {
   const [dates, next, recent, news, events, transfers] = await Promise.all([
@@ -15,7 +16,11 @@ export default async function Home() {
     moves({ limit: 8 }),
   ]);
   const top = dates[0] ? await ranking("global", dates[0], dates[1] ?? null, 10) : [];
+  const extra = await extraPanels();
+  const podium = <div className="podium">{top.slice(0, 3).map((r) => <Link key={r.position} href={`/teams/${r.slug}`}><Badge name={r.name} size="lg" /><div><small>World #{r.position} · {r.points} pts</small><b>{r.name}</b><small>{r.roster.join(", ")}</small></div></Link>)}</div>;
   const panels = [
+    { id: "podium", title: "Top 3 teams", wide: true, node: podium },
+    { id: "mynext", title: "My next matches", node: <Panel title="My next matches" more="/following"><MyNext /></Panel> },
     { id: "following", title: "Following", node: <Panel title="Following"><Following /><Alerts /></Panel> },
     { id: "upcoming", title: "Live and upcoming", node: <Panel title="Live and upcoming" more="/upcoming"><MatchList rows={next} empty="No match is announced for the next 30 days." /></Panel> },
     { id: "ranking", title: "World ranking", node: (
@@ -33,11 +38,11 @@ export default async function Home() {
       <Panel title="Upcoming events" more="/events">
         {events.length ? <ul className="list">{events.map((e) => <li key={e.slug}><DateTile d={e.starts_on} /><div><Link href={`/events/${e.slug}`}>{e.name}</Link><small>{relative(e.starts_on)}</small></div></li>)}</ul> : <Empty>No future-dated events in the connected sources.</Empty>}
       </Panel>) },
+    ...extra,
   ];
   return (
     <>
       <PageHead title="Competitive Counter-Strike, connected" lead={<Day d={today()} inline />} />
-      <div className="podium">{top.slice(0, 3).map((r) => <Link key={r.position} href={`/teams/${r.slug}`}><Badge name={r.name} size="lg" /><div><small>World #{r.position} · {r.points} pts</small><b>{r.name}</b><small>{r.roster.join(", ")}</small></div></Link>)}</div>
       <Dashboard panels={panels} />
     </>
   );

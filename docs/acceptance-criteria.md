@@ -193,3 +193,17 @@ rebuilt; a test now guards it.
 | AC-1103 | PARTIAL | map and round scores for 269 Major matches from Wikipedia; player statistics still unavailable |
 | AC-1104 | BLOCKED | no authorised source |
 | AC-1201..1203 | PASS | fixture tests, real import, screenshot |
+
+# Iteration 14 (requested)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-1301 | The visitor chooses which panels the home page shows, their order and width, and can reset; the choice persists | unit + scripted Firefox run |
+| AC-1302 | Many more panels are offered, each from real data with an honest empty state | integration + screenshot |
+
+## Results for iteration 14
+
+| ID | Status | Evidence |
+|----|--------|----------|
+| AC-1301 | PASS | unit test; scripted Firefox run: add, remove, reload, reset |
+| AC-1302 | PASS | integration test; screenshots |
