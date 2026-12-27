@@ -52,7 +52,7 @@ export function MatchCard({ m }: { m: DetailedMatch }) {
       {!e && when !== "played" && m.a_name && m.b_name && <p className="explain">No estimate: at least one team has too little history in our data.</p>}
       {when !== "played" && (
         <p className="watch">{m.streams?.length
-          ? <><b>Watch:</b> {m.streams.map((s) => <a key={s.url} href={s.url} rel="noopener noreferrer">{(s.language && LANG[s.language]) || s.language || host(s.url)} · {host(s.url)}{s.official ? " (official)" : ""} ↗</a>)}</>
+          ? <>{m.streams.map((s, i) => <a key={s.url} className={i === 0 ? "button primary" : undefined} href={s.url} rel="noopener noreferrer">{i === 0 && "▶ Watch · "}{(s.language && LANG[s.language]) || s.language || host(s.url)} · {host(s.url)}{s.official ? " (official)" : ""} ↗</a>)}</>
           : <span className="dim">No broadcast link published yet.</span>}</p>
       )}
       {out && when !== "played" && (

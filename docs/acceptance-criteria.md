@@ -289,3 +289,20 @@ Unchanged: routes, queries, APIs, data, themes and every existing feature.
 | ID | Criterion | Verification |
 |----|-----------|--------------|
 | AC-2001 | A player's Major titles include every Major since 2013 whose published winning roster names them; FalleN shows Columbus 2016, Cologne 2016 and Singapore 2026 | fixture test + real import + page |
+
+# Iteration 22: rebrand (requested)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-2101 | A new identity (mark, display type, signature colour, button style) applies to every page and theme, keeping AC-1802 and AC-1803 | contrast test, width sweep, screenshots |
+| AC-2102 | The home page opens with a headline, calls to action, the next important match with a watch or preview button, and one-press following of top teams; no invented urgency or numbers | e2e + screenshot |
+| AC-2103 | Match cards with a published broadcast offer a primary watch button; profiles offer Follow as the primary action | screenshot |
+
+## Results for iterations 21 and 22
+
+| ID | Status | Evidence |
+|----|--------|----------|
+| AC-2001 | PASS | fixture test; rosters for 25 of 25 Majors; FalleN shows 3 titles |
+| AC-2101 | PASS | contrast test, width sweep at 320 to 1920 px, screenshots dark and light |
+| AC-2102 | PASS | e2e and screenshot |
+| AC-2103 | PASS | screenshots of the schedule and a player profile |

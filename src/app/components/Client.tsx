@@ -27,7 +27,7 @@ export function FollowButton({ kind, slug, name }: Followed) {
   const [list, save] = useFollowed();
   const same = (f: Followed) => f.slug === slug && kindOf(f) === kind;
   const on = list.some(same);
-  return <button type="button" aria-pressed={on} onClick={() => save(on ? list.filter((f) => !same(f)) : [...list, { kind, slug, name }])}>{on ? "★ Following" : "☆ Follow"}</button>;
+  return <button type="button" className="follow" aria-pressed={on} onClick={() => save(on ? list.filter((f) => !same(f)) : [...list, { kind, slug, name }])}>{on ? "★ Following" : "☆ Follow"}</button>;
 }
 
 export function Following() {

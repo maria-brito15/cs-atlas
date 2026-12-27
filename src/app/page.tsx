@@ -1,8 +1,10 @@
 import { relative, today } from "../lib/dates.ts";
 import Link from "next/link";
 import { sql } from "../lib/db.ts";
-import { matches, moves, ranking, rankingDates, upcoming } from "../lib/queries.ts";
-import { Badge, DateTile, Day, Empty, MOVES_NOTE, MatchList, Moves, PageHead, Panel, Source, Table, TeamLink } from "./components/ui.tsx";
+import { matches, moves, ranking, rankingDates, upcoming, upcomingDetailed } from "../lib/queries.ts";
+import { Badge, DateTile, Day, Empty, MOVES_NOTE, MatchList, Moves, Panel, Source, Table, TeamLink } from "./components/ui.tsx";
+import { Hero, PickTeam } from "./components/Hero.tsx";
+import { importanceOf } from "./components/MatchCard.tsx";
 import { extraPanels } from "./components/HomePanels.tsx";
 import { Alerts, Dashboard, Following, MyNext } from "./components/Client.tsx";
 
@@ -17,6 +19,8 @@ export default async function Home() {
   ]);
   const top = dates[0] ? await ranking("global", dates[0], dates[1] ?? null, 10) : [];
   const extra = await extraPanels();
+  // live first, then the most important, then the soonest
+  const feature = (await upcomingDetailed({ days: 30 })).sort((a, b) => Number(b.status === "running") - Number(a.status === "running") || importanceOf(b).level - importanceOf(a).level || a.starts_at!.getTime() - b.starts_at!.getTime())[0];
   const podium = <div className="podium">{top.slice(0, 3).map((r) => <Link key={r.position} href={`/teams/${r.slug}`}><Badge name={r.name} size="lg" /><div><small>World #{r.position} · {r.points} pts</small><b>{r.name}</b><small>{r.roster.join(", ")}</small></div></Link>)}</div>;
   const panels = [
     { id: "podium", title: "Top 3 teams", wide: true, node: podium },
@@ -42,7 +46,8 @@ export default async function Home() {
   ];
   return (
     <>
-      <PageHead title="Competitive Counter-Strike, connected" lead={<Day d={today()} inline />} />
+      <Hero match={feature} />
+      <PickTeam teams={top.slice(0, 8) as unknown as { slug: string; name: string; position: number }[]} />
       <Dashboard panels={panels} />
     </>
   );
