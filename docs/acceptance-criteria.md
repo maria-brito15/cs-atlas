@@ -80,5 +80,5 @@ rebuilt; a test now guards it.
 | ID | Status | Evidence |
 |----|--------|----------|
 | AC-301, AC-302 | PASS | `pnpm test` 21/21, `pnpm test:e2e` 24/24 |
-| AC-303 | PARTIAL | typecheck, tests and build pass locally; the workflow has not run on GitHub |
+| AC-303 | PASS | GitHub Actions run 52032852261: typecheck, tests and build succeeded |
 | AC-304 | PASS | 390px screenshots of ten pages; team-name wrapping and the German flag fixed. Desktop width of these pages not inspected |
