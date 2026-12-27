@@ -147,3 +147,11 @@ test("AC-1901 photos need nickname plus team or real name, and a single candidat
     { id: 4, nickname: "Ace", real_name: null, team: null },
   ]), [{ id: 1, url: url(1) }, { id: 2, url: url(3) }]);
 });
+
+test("AC-2001 winning rosters are read from either article format", async () => {
+  const { parseRoster } = await import("../src/ingest/history.ts");
+  const old = "== Final standings ==\n|-\n|style=\"background:gold;\"| 1st\n|style=\"background:gold;\"| {{usd}}500,000\n|style=\"background:gold;\"|  [[FalleN]],  {{Proper name|fer}},  {{Proper name|[[coldzera]]}},  fnx,  TACO\n|style=\"background:gold;\"| zews\n|-\n|2nd";
+  assert.deepEqual(parseRoster(old, "Luminosity Gaming"), ["FalleN", "fer", "coldzera", "fnx", "TACO"]);
+  const recent = "|-\n|[[Furia Esports|'''FURIA Esports''']]\n|\n* [[Gabriel \"FalleN\" Toledo]]\n* Kaike \"KSCERATO\" Cerato\n* Yuri \"yuurih\" Santos\n* {{strikethrough|A \"gone\" B}}\n|Sid \"sidde\" Macedo\n|-\n== Final standings ==\n|-\n| style=\"background:gold;\" |1st\n|{{usd|500,000}}\n|[[FURIA Esports]]\n|-";
+  assert.deepEqual(parseRoster(recent, "FURIA"), ["FalleN", "KSCERATO", "yuurih"]);
+});

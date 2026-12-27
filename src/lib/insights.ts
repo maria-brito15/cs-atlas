@@ -56,6 +56,13 @@ export async function majorRuns(who: Who): Promise<MajorRun[]> {
 export const mvpAwards = (nickname: string) => sql<{ year: number; event: string; winner: string }[]>`
   SELECT year, event, winner FROM champion WHERE series = 'Major' AND position(lower(${`"${nickname}"`}) IN lower(mvp)) > 0 ORDER BY ord DESC`;
 
+/** Majors won by a player, from the published winning rosters. A shared nickname is credited to the player with the most matches. */
+export const majorTitles = (player: number) => sql<{ year: number; event: string; game: string; winner: string; result: string | null }[]>`
+  SELECT c.year, c.event, c.game, c.winner, c.result FROM champion c JOIN player p ON p.id = ${player}
+  WHERE c.series = 'Major' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(c.roster) r WHERE lower(r) = lower(p.nickname))
+    AND p.id = (SELECT o.id FROM player o WHERE lower(o.nickname) = lower(p.nickname) ORDER BY (SELECT count(*) FROM match_player WHERE player_id = o.id) DESC, o.id LIMIT 1)
+  ORDER BY c.ord DESC`;
+
 /** Titles by the name the champion list uses, including Majors from before match lineups were recorded. */
 export const teamTitles = (name: string) => sql<{ series: string; year: number; event: string; result: string | null }[]>`
   SELECT series, year, event, result FROM champion WHERE lower(winner) IN (lower(${name}), lower(${"Team " + name})) ORDER BY year DESC, ord DESC`;
@@ -73,13 +80,6 @@ export const lineupCards = (team: number, lastSeen: string) => sql<{ slug: strin
   SELECT DISTINCT p.slug, p.nickname, p.real_name, p.country, p.birth_date, p.photo_url FROM match_player mp
   JOIN match m ON m.id = mp.match_id JOIN player p ON p.id = mp.player_id
   WHERE mp.team_id = ${team} AND m.played_on = ${lastSeen} ORDER BY p.nickname`;
-
-/** Majors whose champion has no recorded lineup, so no player or team can be credited from match data. */
-export const uncountedMajors = () => sql<{ year: number; event: string; winner: string }[]>`
-  SELECT c.year, c.event, c.winner FROM champion c WHERE c.series = 'Major' AND c.year >= 2024 AND NOT EXISTS (
-    SELECT 1 FROM match m JOIN match_player mp ON mp.match_id = m.id JOIN team t ON t.id = mp.team_id
-    WHERE m.map_source = 'https://en.wikipedia.org/wiki/' || replace(c.article, ' ', '_') AND lower(c.winner) IN (lower(t.name), lower('Team ' || t.name)))
-  ORDER BY c.ord DESC`;
 
 /** Best win rate over the last 180 days among players with at least 20 recorded matches. */
 export const playerLeaders = () => sql<{ slug: string; nickname: string; country: string | null; photo_url: string | null; played: number; won: number }[]>`

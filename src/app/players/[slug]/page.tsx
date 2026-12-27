@@ -1,5 +1,5 @@
 import { Equipment, MajorTable, Performance, SectionNav } from "../../components/Insights.tsx";
-import { majorRuns, mvpAwards, range, splits, uncountedMajors } from "../../../lib/insights.ts";
+import { majorRuns, mvpAwards, range, splits, majorTitles } from "../../../lib/insights.ts";
 import { today } from "../../../lib/dates.ts";
 import { Elsewhere } from "../../components/Elsewhere.tsx";
 import Link from "next/link";
@@ -33,8 +33,7 @@ export default async function Player({ params, searchParams }: Props) {
     sql`SELECT url, confidence FROM external_id WHERE source = 'wikidata' AND entity_type = 'player' AND entity_id = ${p.id}`,
     moves({ player: p.id }), awards("player", p.id),
   ]);
-  const [perf, majors, mvps, uncounted] = await Promise.all([splits({ player: p.id }, period), majorRuns({ player: p.id }), mvpAwards(p.nickname), uncountedMajors()]);
-  const missing = uncounted.find((u) => [u.winner, u.winner.replace(/^Team /, "")].includes(stints[0]?.name));
+  const [perf, majors, mvps, titles] = await Promise.all([splits({ player: p.id }, period), majorRuns({ player: p.id }), mvpAwards(p.nickname), majorTitles(p.id)]);
   const hltv = await sql`SELECT external_id q FROM external_id WHERE source = 'hltv' AND entity_type = 'player' AND entity_id = ${p.id} LIMIT 1`;
   const age = p.birth_date && !p.birth_date.endsWith("-01-01") ? Math.floor((Date.parse(today()) - Date.parse(p.birth_date)) / 31_557_600_000) : null;
   return (
@@ -53,12 +52,17 @@ export default async function Player({ params, searchParams }: Props) {
       {p.uncertain && <p className="warn">Identity uncertain: this nickname played for two teams on the same day, so records below may mix different people.</p>}
       <dl className="stats">
         <Stat label="Matches" value={rec.played} /><Stat label="Won" value={rec.won} /><Stat label="Win rate" value={pct(rec.won, rec.played)} /><Stat label="LAN wins" value={rec.lan_won} />
-        <Stat label="Major titles" value={majors.filter((m) => m.finish === "Champion").length} hint={missing ? `${missing.event} not countable yet` : "in recorded lineups, 2024 on"} /><Stat label="Major MVPs" value={mvps.length} />
+        <Stat label="Major titles" value={titles.length} hint={titles.length ? titles.map((t) => t.year).join(", ") : undefined} />
+        <Stat label="Major MVPs" value={mvps.length} />
       </dl>
       <SectionNav items={[["achievements", "Achievements"], ["performance", "Performance"], ["career", "Career"], ["matches", "Matches"], ["more", "Setup and links"]]} />
 
       <div className="grid" id="achievements">
-        <Panel title="Majors"><MajorTable runs={majors} uncounted={uncounted} /></Panel>
+        <Panel title="Major titles">
+          {titles.length ? <ul className="list">{titles.map((t) => <li key={t.event}><span className="medal gold">Champion</span><div>{t.event}<small>with {t.winner} · {t.game}{t.result && ` · final ${t.result}`}</small></div></li>)}</ul> : <Empty>No Major title in the published winning rosters.</Empty>}
+          <Source>Winning rosters of every Valve Major since 2013, from Wikipedia.</Source>
+        </Panel>
+        <Panel title="Recorded Major matches"><MajorTable runs={majors} /></Panel>
         <Panel title="Major MVP awards">{mvps.length ? <ul className="list">{mvps.map((m) => <li key={m.event}><span className="medal gold">MVP</span><div>{m.event}<small>{m.year} · won by {m.winner}</small></div></li>)}</ul> : <Empty>No Major MVP recorded.</Empty>}</Panel>
         <Panel title="Awards"><Awards rows={honours} /></Panel>
       </div>

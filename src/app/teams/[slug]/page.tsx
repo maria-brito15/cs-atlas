@@ -1,5 +1,5 @@
 import { MajorTable, Performance, SectionNav } from "../../components/Insights.tsx";
-import { lineupCards, majorRuns, range, splits, teamMaps, teamTitles, uncountedMajors } from "../../../lib/insights.ts";
+import { lineupCards, majorRuns, range, splits, teamMaps, teamTitles } from "../../../lib/insights.ts";
 import { today } from "../../../lib/dates.ts";
 import { Elsewhere } from "../../components/Elsewhere.tsx";
 import Link from "next/link";
@@ -37,8 +37,8 @@ export default async function Team({ params, searchParams }: Props) {
     sql`SELECT max(played_on) d FROM match WHERE ${team.id} IN (team_a, team_b)`,
     moves({ team: team.id, limit: 20 }),
   ]);
-  const [perf, majors, titles, mapRecord, lineup, uncounted] = await Promise.all([
-    splits({ team: team.id }, period), majorRuns({ team: team.id }), teamTitles(team.name), teamMaps(team.id), latest.d ? lineupCards(team.id, latest.d) : [], uncountedMajors(),
+  const [perf, majors, titles, mapRecord, lineup] = await Promise.all([
+    splits({ team: team.id }, period), majorRuns({ team: team.id }), teamTitles(team.name), teamMaps(team.id), latest.d ? lineupCards(team.id, latest.d) : [],
   ]);
   const [{ d: published }] = await sql`SELECT max(as_of) d FROM ranking_entry WHERE region = 'global'`;
   const [ownArticle] = await sql`SELECT 1 FROM profile WHERE entity_type = 'team' AND entity_id = ${team.id} AND summary IS NOT NULL`;
@@ -98,7 +98,7 @@ export default async function Team({ params, searchParams }: Props) {
           {titles.length ? <ul className="list">{titles.map((t) => <li key={`${t.series}-${t.event}`}><span className="medal gold">{t.series === "Major" ? "Major" : "EWC"}</span><div>{t.event}<small>{t.year}{t.result && ` · final ${t.result}`}</small></div></li>)}</ul> : <Empty>No Major or Esports World Cup title listed under this name.</Empty>}
           <Source>Covers Valve Majors and the Esports World Cup (2003–2012) only.</Source>
         </Panel>
-        <Panel title="Majors since 2024"><MajorTable runs={majors} team uncounted={uncounted.filter((u) => [team.name, `Team ${team.name}`].includes(u.winner))} /></Panel>
+        <Panel title="Majors since 2024"><MajorTable runs={majors} team /></Panel>
       </div>
 
       <Performance data={perf} range={period} />

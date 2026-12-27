@@ -22,6 +22,36 @@ export function parseMvp(text: string): { name: string; page?: string } | null {
   return name ? { name, page: target(raw!.replace(/<ref[\s\S]*$/, "")) } : null;
 }
 
+/** Nickname of one roster entry: the quoted handle of a full name, or the bare handle. */
+const handle = (entry: string) => {
+  const text = clean(entry.replace(/\{\{(?:Proper name|flagicon[^|}]*)\|([^{}]*)\}\}/gi, "$1")).replace(/^\[\[|\]\]$/g, "").trim();
+  return /"([^"]+)"/.exec(text)?.[1] ?? text;
+};
+
+/** The players of the winning team, from the champion's row of the final standings or, failing that, the team roster tables. */
+export function parseRoster(text: string, winner: string): string[] {
+  const body = text.replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>|\{\{efn[^{}]*(\{\{[^{}]*\}\}[^{}]*)*\}\}/gi, "");
+  const standings = body.slice(Math.max(body.search(/==\s*Final [Ss]tandings/), 0));
+  const row = standings.slice(standings.search(/gold/i)).split(/\n\|-|\n\|\}/)[0];
+  for (const line of row.split("\n")) {
+    const cell = line.replace(/^\|\s*(style="[^"]*"\s*\|)?/, "");
+    // the comma list is the roster; templates are unwrapped first so their pipes do not split it
+    const names = cell.replace(/\{\{Proper name\|([^{}]*)\}\}/gi, "$1").split(/,(?!\d)/).map(handle).filter(Boolean);
+    if (names.length >= 4 && names.length <= 6) return names;
+  }
+  const short = winner.replace(/^Team /, "").toLowerCase();
+  for (const block of body.split(/\n\|-/)) {
+    const lines = block.split("\n");
+    const head = lines.findIndex((l) => /^\|\s*(\[\[[^\]]*\|)?\s*'''/.test(l) && clean(l.slice(1)).toLowerCase().includes(short));
+    if (head < 0) continue;
+    const names = lines.slice(head).filter((l) => l.startsWith("*") && !/strikethrough|<s>/i.test(l)).map((l) => handle(l.slice(1)));
+    // a player brought in mid-event is listed in another cell, marked as a replacement
+    const late = lines.filter((l) => !l.startsWith("*") && /\(replaced /i.test(l)).map((l) => handle(l.slice(1).split("<br")[0]));
+    if (names.length >= 3) return [...names, ...late];
+  }
+  return [];
+}
+
 export function parseMajors(text: string): Champion[] {
   const out: Champion[] = [];
   let game = "CS:GO";
@@ -116,7 +146,7 @@ async function countriesOf(items: string[]): Promise<Map<string, string>> {
 
 /** Fills MVPs and flags for the Majors already stored. */
 export async function syncMvps() {
-  const majors = await sql`SELECT ord, article, winner_page FROM champion WHERE series = 'Major'`;
+  const majors = await sql`SELECT ord, winner, article, winner_page FROM champion WHERE series = 'Major'`;
   const articles = await lookup(majors.flatMap((m) => (m.article ? [m.article] : [])), { prop: "revisions", rvprop: "content", rvslots: "main" });
   const mvps = new Map(majors.map((m) => [m.ord as number, parseMvp(articles.get(m.article)?.revisions?.[0].slots.main.content ?? "")]));
   const pages = [...majors.flatMap((m) => (m.winner_page ? [m.winner_page as string] : [])), ...[...mvps.values()].flatMap((v) => (v?.page ? [v.page] : []))];
@@ -127,10 +157,11 @@ export async function syncMvps() {
   const byNick = await countriesByNick([...new Set([...mvps.values()].filter((v) => v && !countries.get(item(v.page) ?? "")).flatMap((v) => nickOf(v!.name) ?? []))]);
   for (const m of majors) {
     const mvp = mvps.get(m.ord);
+    const roster = parseRoster(articles.get(m.article)?.revisions?.[0].slots.main.content ?? "", m.winner);
     // without an article, a nickname in quotes may still match a player whose country we already verified
     const nick = nickOf(mvp?.name);
     const [known] = nick ? await sql`SELECT country FROM player WHERE nickname = ${nick} AND country IS NOT NULL LIMIT 1` : [];
-    await sql`UPDATE champion SET mvp = ${mvp?.name ?? null}, mvp_country = ${countries.get(item(mvp?.page) ?? "") ?? byNick.get(nick ?? "") ?? known?.country ?? null},
+    await sql`UPDATE champion SET roster = ${sql.json(roster)}, mvp = ${mvp?.name ?? null}, mvp_country = ${countries.get(item(mvp?.page) ?? "") ?? byNick.get(nick ?? "") ?? known?.country ?? null},
       winner_country = ${countries.get(item(m.winner_page) ?? "") ?? null} WHERE series = 'Major' AND ord = ${m.ord}`;
   }
   return mvps.size;

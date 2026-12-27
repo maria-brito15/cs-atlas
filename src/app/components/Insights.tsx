@@ -39,9 +39,8 @@ export function Performance({ data, range }: { data: Awaited<ReturnType<typeof s
 
 const Finish = ({ v }: { v: MajorRun["finish"] }) => <span className={`medal ${v === "Champion" ? "gold" : v === "Runner-up" ? "silver" : ""}`}>{v}</span>;
 
-export function MajorTable({ runs, team, uncounted }: { runs: MajorRun[]; team?: boolean; uncounted: { event: string; winner: string }[] }) {
-  const gap = uncounted.length > 0 && <p className="source">Not counted: {uncounted.map((u) => `${u.event} (won by ${u.winner})`).join(", ")}. The champion's matches are not in our lineup data.</p>;
-  if (!runs.length) return <><Empty>No Major match recorded. Lineups for Majors are available from 2024 only.</Empty>{gap}</>;
+export function MajorTable({ runs, team }: { runs: MajorRun[]; team?: boolean }) {
+  if (!runs.length) return <Empty>No Major match recorded. Match lineups for Majors are available from 2024 only.</Empty>;
   return (
     <>
       <Table head={["Major", "Finish", ...(team ? [] : ["Team"]), "Recorded matches", "Won"]}>
@@ -51,7 +50,6 @@ export function MajorTable({ runs, team, uncounted }: { runs: MajorRun[]; team?:
         ))}
       </Table>
       <Source>Unofficial: finals from Wikipedia, lineups and results from Valve's data. Stage matches that could not be paired are not counted.</Source>
-      {gap}
     </>
   );
 }

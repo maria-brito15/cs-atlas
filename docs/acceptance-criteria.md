@@ -283,3 +283,9 @@ Unchanged: routes, queries, APIs, data, themes and every existing feature.
 | AC-1903 | PASS | screenshot of a match page |
 | AC-1904 | NOT VERIFIED | no listed event currently shares a name with a scheduled event, so the match list never renders on real data |
 | AC-1905 | PASS | text present on the player page; no equipment data stored |
+
+# Iteration 21 (correction)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-2001 | A player's Major titles include every Major since 2013 whose published winning roster names them; FalleN shows Columbus 2016, Cologne 2016 and Singapore 2026 | fixture test + real import + page |
