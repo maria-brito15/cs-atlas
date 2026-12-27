@@ -1,7 +1,8 @@
 import { today } from "../../../lib/dates.ts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { match } from "../../../lib/queries.ts";
+import { MatchCard } from "../../components/MatchCard.tsx";
+import { match, upcomingDetailed } from "../../../lib/queries.ts";
 import { Day, Empty, PageHead, Panel, Source, TeamLink } from "../../components/ui.tsx";
 import { LocalTime } from "../../components/Client.tsx";
 
@@ -11,7 +12,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
   if (!m) notFound();
   return (
     <>
-      <PageHead title={`${m.a_name} vs ${m.b_name}`} lead={<>
+      <PageHead title={`${m.a_name ?? "TBD"} vs ${m.b_name ?? "TBD"}`} lead={<>
         <Day d={m.played_on} inline />
         {m.starts_at && <LocalTime iso={m.starts_at.toISOString()} />}
         <span>{m.status}</span>
@@ -20,12 +21,13 @@ export default async function Match({ params }: { params: Promise<{ id: string }
         {m.lan && <span>LAN</span>}
         {m.event_name && <span>{m.event_name}</span>}
       </>}>
-        <TeamLink slug={m.a_slug} name={m.a_name} />
-        <TeamLink slug={m.b_slug} name={m.b_name} />
+        {m.a_slug && <TeamLink slug={m.a_slug} name={m.a_name!} />}
+        {m.b_slug && <TeamLink slug={m.b_slug} name={m.b_name!} />}
       </PageHead>
       {m.stream_url && <p><a href={m.stream_url} rel="noopener noreferrer">Official broadcast ↗</a></p>}
+      {(m.status === "scheduled" || m.status === "running") && m.starts_at && <div className="cards">{(await upcomingDetailed({ id: m.id })).map((d) => <MatchCard key={d.id} m={d} />)}</div>}
       <div className="grid">
-        {[[m.team_a, m.a_name], [m.team_b, m.b_name]].map(([teamId, name]) => {
+        {[[m.team_a, m.a_name], [m.team_b, m.b_name]].filter(([teamId]) => teamId !== null).map(([teamId, name]) => {
           const five = m.lineup.filter((p) => p.team_id === teamId);
           return (
             <Panel key={teamId as number} title={`${name} lineup`}>

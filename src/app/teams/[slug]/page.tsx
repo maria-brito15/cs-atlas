@@ -6,6 +6,8 @@ import { approxDate } from "../../../lib/text.ts";
 import { page, type Search } from "../../../lib/params.ts";
 import { Day, Empty, Flag, MOVES_NOTE, MatchList, Moves, PageHead, Pager, Panel, Source, Stat, Table, TeamLink, pct } from "../../components/ui.tsx";
 import { RankChart } from "../../components/RankChart.tsx";
+import { About } from "../../components/About.tsx";
+import { teamSummary } from "../../../lib/summary.ts";
 import { FollowButton } from "../../components/Client.tsx";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Search };
@@ -28,6 +30,7 @@ export default async function Team({ params, searchParams }: Props) {
     moves({ team: team.id, limit: 20 }),
   ]);
   const [{ d: published }] = await sql`SELECT max(as_of) d FROM ranking_entry WHERE region = 'global'`;
+  const [ownArticle] = await sql`SELECT 1 FROM profile WHERE entity_type = 'team' AND entity_id = ${team.id} AND summary IS NOT NULL`;
   const now = history.at(-1);
   const form = pg === 1 ? games.slice(0, 10).reverse() : [];
   const recent = roster.filter((p) => p.last_seen === latest.d);
@@ -51,6 +54,8 @@ export default async function Team({ params, searchParams }: Props) {
         <Stat label="World rank" value={now && now.as_of === published ? `#${now.position}` : "—"} hint={now && now.as_of === published ? `${now.points} points` : "not in the latest ranking"} />
         <Stat label={`Prize entries (${prizes[0].n})`} value={prizes[0].n ? `$${Math.round(prizes[0].total).toLocaleString("en-US")}` : "—"} />
       </dl>
+      <About type="team" id={team.id} written={teamSummary({ name: team.name, played: rec.played, won: rec.won, lanWon: rec.lan_won, rank: now && now.as_of === published ? now.position : null, lineup: recent.map((p) => p.nickname) })} />
+      {org && !ownArticle && <About type="organization" id={team.organization_id} />}
       {form.length > 0 && (
         <Panel title="Recent form · oldest to newest">
           <div className="form">{form.map((g) => { const win = g.winner === team.id; const other = g.team_a === team.id ? g.b_name : g.a_name; return <Link key={g.id} href={`/matches/${g.id}`} className={win ? "w" : "l"} title={`${win ? "Won" : "Lost"} vs ${other}, ${g.played_on}`} aria-label={`${win ? "Won" : "Lost"} vs ${other}`}>{win ? "W" : "L"}</Link>; })}</div>

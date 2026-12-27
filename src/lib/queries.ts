@@ -1,14 +1,16 @@
 import { sql } from "./db.ts";
 import { like } from "./params.ts";
+import { estimate, type Side } from "./model.ts";
+import { today } from "./dates.ts";
 
 export const PAGE = 50;
 export interface MatchRow {
   id: number; played_on: string; starts_at: Date | null; status: string; lan: boolean | null; event_name: string | null;
   score_a: number | null; score_b: number | null; winner: number | null; origin: string; source_url: string | null; stream_url: string | null; verified_at: Date;
-  team_a: number; team_b: number; a_name: string; a_slug: string; b_name: string; b_slug: string;
+  team_a: number | null; team_b: number | null; a_name: string | null; a_slug: string | null; b_name: string | null; b_slug: string | null;
 }
 const MATCH = sql`SELECT m.*, a.name a_name, a.slug a_slug, b.name b_name, b.slug b_slug
-  FROM match m JOIN team a ON a.id = m.team_a JOIN team b ON b.id = m.team_b`;
+  FROM match m LEFT JOIN team a ON a.id = m.team_a LEFT JOIN team b ON b.id = m.team_b`;
 
 export interface MatchFilter { team?: number; opponent?: number; player?: number; from?: string | null; to?: string | null; status?: string[]; lan?: boolean; page?: number; limit?: number }
 
@@ -118,4 +120,82 @@ export async function updates(teamSlugs: string[], playerSlugs: string[]) {
     WHERE m.status IN ('finished', 'scheduled', 'running') AND (a.slug = ANY(${teamSlugs}) OR b.slug = ANY(${teamSlugs})
       OR m.id IN (SELECT mp.match_id FROM match_player mp JOIN player p ON p.id = mp.player_id WHERE p.slug = ANY(${playerSlugs})))
     ORDER BY m.played_on DESC, m.id DESC LIMIT 20`;
+}
+
+/** Running or starting within `days`. Old "scheduled" rows the source never closed are left out. */
+export const upcoming = (days = 30) => sql<MatchRow[]>`${MATCH} WHERE m.status IN ('scheduled', 'running')
+  AND m.starts_at >= now() - interval '6 hours' AND m.starts_at < now() + make_interval(days => ${days})
+  ORDER BY m.starts_at, m.id LIMIT 3000`;
+
+/** Upcoming matches with what a newcomer needs: rankings, event stage and where each result leads. */
+export async function upcomingDetailed(filter: { id?: number; days?: number; finishedDays?: number } = {}) {
+  const rows = filter.id ? await sql<MatchRow[]>`${MATCH} WHERE m.id = ${filter.id}`
+    : filter.finishedDays ? await sql<MatchRow[]>`${MATCH} WHERE m.status = 'finished' AND m.played_on >= current_date - ${filter.finishedDays}::int
+        ORDER BY m.starts_at DESC NULLS LAST, m.played_on DESC, m.id DESC LIMIT 200`
+    : await upcoming(filter.days ?? 30);
+  const list = rows as unknown as (MatchRow & { dedup_key: string; stage_id: number | null; label: string | null; best_of: number | null; streams: Stream[] | null })[];
+  const stageIds = [...new Set(list.map((m) => m.stage_id).filter((x): x is number => x !== null))];
+  const psIds = list.filter((m) => m.dedup_key.startsWith("pandascore:")).map((m) => Number(m.dedup_key.split(":")[1]));
+  const teamIds = [...new Set(list.flatMap((m) => [m.team_a, m.team_b]).filter((x): x is number => x !== null))];
+  const [ranks, stages, links, linked, table] = await Promise.all([
+    sql`SELECT team_id, min(position)::int position FROM ranking_entry WHERE region = 'global' AND team_id = ANY(${teamIds})
+      AND as_of = (SELECT max(as_of) FROM ranking_entry WHERE region = 'global') GROUP BY team_id`,
+    sql`SELECT * FROM stage WHERE serie_id IN (SELECT serie_id FROM stage WHERE ps_id = ANY(${stageIds})) ORDER BY starts_at, name`,
+    sql`SELECT * FROM bracket_link WHERE from_ps = ANY(${psIds})`,
+    sql`SELECT DISTINCT stage_id FROM bracket_link WHERE stage_id = ANY(${stageIds})`,
+    sql`SELECT s.stage_id, s.rank, s.wins, s.losses, t.name, t.slug, t.id team_id FROM standing s JOIN team t ON t.id = s.team_id
+      WHERE s.stage_id = ANY(${stageIds}) ORDER BY s.rank, t.name`,
+  ]);
+  const [rated, forms, meetings] = await Promise.all([
+    sql`SELECT team_id, rating, games, last_played FROM team_rating WHERE team_id = ANY(${teamIds})`,
+    sql`SELECT t team_id, array_agg(won ORDER BY played_on DESC, id DESC) won FROM (
+        SELECT t, m.winner = t won, m.played_on, m.id, row_number() OVER (PARTITION BY t ORDER BY m.played_on DESC, m.id DESC) n
+        FROM unnest(${teamIds}::int[]) t JOIN match m ON t IN (m.team_a, m.team_b) WHERE m.origin = 'vrs' AND m.winner IS NOT NULL) x
+      WHERE n <= 10 GROUP BY t`,
+    sql`SELECT team_a, team_b, winner FROM match WHERE origin = 'vrs' AND winner IS NOT NULL AND team_a = ANY(${teamIds}) AND team_b = ANY(${teamIds})`,
+  ]);
+  const side = (id: number | null, name: string | null): Side | null => {
+    const r = rated.find((x) => x.team_id === id);
+    return r ? { name: name!, rating: r.rating, games: r.games, lastPlayed: r.last_played, form: forms.find((f) => f.team_id === id)?.won ?? [] } : null;
+  };
+  const rank = new Map(ranks.map((r) => [r.team_id, r.position as number]));
+  const byStage = new Map(stages.map((s) => [s.ps_id, s]));
+  const known = new Set(linked.map((l) => l.stage_id));
+  return list.map((m) => {
+    const stage = m.stage_id === null ? null : byStage.get(m.stage_id) ?? null;
+    const ps = Number(m.dedup_key.split(":")[1]);
+    const next = (kind: string) => {
+      const l = links.find((x) => x.from_ps === ps && x.kind === kind);
+      return l ? { label: l.to_label as string, at: l.to_at as Date | null } : null;
+    };
+    return {
+      ...m, stage, rankA: m.team_a === null ? null : rank.get(m.team_a) ?? null, rankB: m.team_b === null ? null : rank.get(m.team_b) ?? null,
+      stages: stage ? stages.filter((s) => s.serie_id === stage.serie_id) : [],
+      winnerNext: next("winner"), loserNext: next("loser"), bracketKnown: m.stage_id !== null && known.has(m.stage_id),
+      table: table.filter((t) => t.stage_id === m.stage_id),
+      estimate: m.status === "finished" ? null : estimate(side(m.team_a, m.a_name), side(m.team_b, m.b_name), {
+        a: meetings.filter((x) => x.winner === m.team_a && [x.team_a, x.team_b].includes(m.team_b)).length,
+        b: meetings.filter((x) => x.winner === m.team_b && [x.team_a, x.team_b].includes(m.team_a)).length,
+      }, today()),
+    };
+  });
+}
+export type DetailedMatch = Awaited<ReturnType<typeof upcomingDetailed>>[number];
+export interface Stream { url: string; language: string | null; official: boolean; main: boolean }
+
+export const powerRanking = () => sql`
+  SELECT t.slug, t.name, r.rating, r.games, r.last_played,
+    (SELECT min(position) FROM ranking_entry e WHERE e.team_id = t.id AND region = 'global' AND as_of = (SELECT max(as_of) FROM ranking_entry)) valve
+  FROM team_rating r JOIN team t ON t.id = r.team_id
+  WHERE r.games >= 25 AND r.last_played >= (SELECT max(last_played) FROM team_rating) - 60 ORDER BY r.rating DESC, t.name LIMIT 50`;
+
+/** Names starting with the text come first, then names containing it; busier entries break ties. */
+export async function suggest(type: "team" | "player", q: string) {
+  if (!q.trim()) return [];
+  const start = like(q.trim()).slice(1), has = like(q.trim());
+  return type === "team"
+    ? sql`SELECT t.slug, t.name, t.logo_url logo, t.country hint FROM team t WHERE t.name ILIKE ${has}
+        ORDER BY t.name ILIKE ${start} DESC, (SELECT count(*) FROM match m WHERE m.team_a = t.id) + (SELECT count(*) FROM match m WHERE m.team_b = t.id) DESC, t.name LIMIT 8`
+    : sql`SELECT p.slug, p.nickname name, NULL logo, t.name hint FROM player p LEFT JOIN team t ON t.id = p.last_team WHERE p.nickname ILIKE ${has}
+        ORDER BY p.nickname ILIKE ${start} DESC, p.last_seen DESC NULLS LAST, p.nickname LIMIT 8`;
 }

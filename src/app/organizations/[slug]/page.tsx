@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { sql } from "../../../lib/db.ts";
 import { awards } from "../../../lib/queries.ts";
+import { About } from "../../components/About.tsx";
 import { approxDate } from "../../../lib/text.ts";
 import { Awards, Day, Empty, Flag, PageHead, Panel, Source, Table, TeamLink, pct } from "../../components/ui.tsx";
 
@@ -21,6 +22,7 @@ export default async function Organization({ params }: { params: Promise<{ slug:
         {o.dissolved && <span>Dissolved {approxDate(o.dissolved)}</span>}
         {o.website && <a href={o.website} rel="noopener noreferrer">Official site ↗</a>}
       </>} />
+      <About type="organization" id={o.id} />
       <Panel title="Counter-Strike squads">
         {squads.length ? <Table head={["Squad", "Linked by", "Matches", "Win rate", "Last match"]}>{squads.map((t) => <tr key={t.slug}><td><TeamLink slug={t.slug} name={t.name} /></td><td>{t.org_link === "same-name" ? "same name" : "squad naming"}</td><td>{t.played}</td><td>{pct(t.won, t.played)}</td><td><Day d={t.last} /></td></tr>)}</Table> : <Empty>No squad in the database matches this organization by name.</Empty>}
       </Panel>

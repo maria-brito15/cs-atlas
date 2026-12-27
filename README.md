@@ -63,7 +63,7 @@
 | [Valve Regional Standings](https://github.com/ValveSoftware/counter-strike_regional_standings) | Partidas, escalações, rankings e premiações desde 2024 (dados de eventos fornecidos por HLTV.org) |
 | [Wikidata](https://www.wikidata.org/) (CC0) | Biografias, organizações, prêmios e parte dos torneios |
 | Steam Web API | Notícias oficiais |
-| PandaScore | Agenda e resultados, opcional e ainda não testado com a API real |
+| PandaScore | Agenda e resultados, opcional, com token |
 
 Detalhes em [licenciamento](docs/research/licensing.md) e nos [pedidos de permissão](docs/permissions/README.md).
 
@@ -103,6 +103,8 @@ POSTGRES_PASSWORD=troque ADMIN_TOKEN=troque-por-12-caracteres podman compose up 
 | Comando | O que faz |
 |---|---|
 | `pnpm sync` | Importa e atualiza os dados |
+| `pnpm sync pandascore` | Atualiza só a agenda (token em `.env`) |
+| `pnpm live` | Atualiza a agenda a cada 5 minutos (para partidas ao vivo) |
 | `pnpm worker` | Sincroniza a cada 6 horas |
 | `pnpm migrate` | Atualiza o esquema do banco |
 | `pnpm build` e `pnpm start` | Versão de produção |
@@ -158,6 +160,12 @@ pnpm test:e2e                                        # precisa de dados importad
 ## Melhorias futuras
 
 Chaves de torneios, placares por mapa, estatísticas individuais, dados ao vivo, histórico anterior a 2024, notificações por e-mail ou push e alertas de monitoramento. Parte disso depende de acesso a novas fontes.
+
+## Análise própria
+
+A página `/analysis` mostra uma estimativa de favorito e um ranking calculados pelo projeto (Elo por jogador, só com resultados da Valve), com o acerto medido em partidas que o modelo não tinha visto. Não serve para apostas.
+
+Logos vêm da PandaScore; textos de perfil, da Wikipédia (CC BY-SA 4.0).
 
 ---
 

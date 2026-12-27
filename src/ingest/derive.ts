@@ -1,5 +1,6 @@
 import { sql } from "../lib/db.ts";
 import { teamKey } from "../lib/text.ts";
+import { analyze } from "./analyze.ts";
 import { chunks } from "./store.ts";
 
 export interface Appearance { team: number; date: string }
@@ -37,7 +38,35 @@ export function orgFor(teamName: string, orgs: Map<string, number>): { id: numbe
   return id === undefined ? null : { id, how: "name-pattern" };
 }
 
+/**
+ * A result can arrive first from PandaScore and later from Valve. Keep one row: Valve's (it has lineups),
+ * with PandaScore's score and event name. Pairs are one-to-one so real rematches survive. Safe to repeat.
+ */
+export async function mergeSources(): Promise<number> {
+  return sql.begin(async (tx) => {
+    const pairs = await tx`SELECT p.id p, v.id v, p.team_a = v.team_a same_order, p.score_a, p.score_b, p.event_name
+      FROM match p JOIN match v ON v.origin = 'vrs' AND v.winner = p.winner AND v.played_on BETWEEN p.played_on - 1 AND p.played_on + 1
+        AND least(v.team_a, v.team_b) = least(p.team_a, p.team_b) AND greatest(v.team_a, v.team_b) = greatest(p.team_a, p.team_b)
+      WHERE p.origin = 'pandascore' AND p.status = 'finished' ORDER BY abs(v.played_on - p.played_on), p.id, v.id`;
+    const used = new Set<number>();
+    let merged = 0;
+    for (const m of pairs) {
+      if (used.has(m.p) || used.has(m.v)) continue;
+      const [taken] = await tx`SELECT score_a FROM match WHERE id = ${m.v}`;
+      // a row that already carries a score was matched earlier; the incoming one is that same match only if nothing else is free
+      if (taken.score_a !== null && pairs.some((o) => o.p === m.p && o.v !== m.v && !used.has(o.v))) continue;
+      used.add(m.p).add(m.v);
+      await tx`UPDATE match SET score_a = ${m.same_order ? m.score_a : m.score_b}, score_b = ${m.same_order ? m.score_b : m.score_a},
+        event_name = ${m.event_name} WHERE id = ${m.v}`;
+      await tx`DELETE FROM match WHERE id = ${m.p}`;
+      merged++;
+    }
+    return merged;
+  });
+}
+
 export async function derive() {
+  const merged = await mergeSources();
   const orgs = new Map<string, number>((await sql`SELECT name_key, id FROM organization`).map((o) => [o.name_key, o.id]));
   const links = (await sql`SELECT id, name FROM team`).flatMap((t) => {
     const o = orgFor(t.name, orgs);
@@ -57,5 +86,6 @@ export async function derive() {
     await tx`DELETE FROM roster_move`;
     for (const c of chunks(moves)) await tx`INSERT INTO roster_move ${tx(c)}`;
   });
-  return { organizationLinks: links.length, moves: moves.length };
+  const model = await analyze();
+  return { model, merged, organizationLinks: links.length, moves: moves.length };
 }

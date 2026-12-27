@@ -8,8 +8,9 @@
   "scripts": {
     "db:up": "podman run -d --replace --name cs-atlas-db -e POSTGRES_PASSWORD=atlas -e POSTGRES_DB=atlas -p 127.0.0.1:5433:5432 -v cs-atlas-pg:/var/lib/postgresql/data docker.io/library/postgres:17-alpine",
     "migrate": "node src/ingest/migrate.ts",
-    "sync": "node src/ingest/run.ts",
-    "worker": "node src/ingest/run.ts --every 6h",
+    "sync": "node --env-file-if-exists=.env src/ingest/run.ts",
+    "live": "node --env-file-if-exists=.env src/ingest/run.ts pandascore --every 5m",
+    "worker": "node --env-file-if-exists=.env src/ingest/run.ts --every 6h",
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
     "start": "next start -H 127.0.0.1",

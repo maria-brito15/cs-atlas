@@ -82,3 +82,63 @@ rebuilt; a test now guards it.
 | AC-301, AC-302 | PASS | `pnpm test` 21/21, `pnpm test:e2e` 24/24 |
 | AC-303 | PASS | GitHub Actions run 52032852261: typecheck, tests and build succeeded |
 | AC-304 | PASS | 390px screenshots of ten pages; team-name wrapping and the German flag fixed. Desktop width of these pages not inspected |
+
+# Iteration 5: upcoming month (requested)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-401 | With a schedule source, every announced match starting in the next 30 days is fetched (all result pages) | fixture test; live check needs a token |
+| AC-402 | /upcoming lists them by day with start time in the visitor's zone | test + screenshot with fixture data in a test database |
+| AC-403 | Without a token the page says why it is empty and how to enable it | e2e |
+
+## Results for iteration 5
+
+| ID | Status | Evidence |
+|----|--------|----------|
+| AC-401 | PASS | fixture test, then a live sync with a token: 15 of 15 upcoming matches stored or past; undecided teams shown as TBD |
+| AC-402 | PASS | integration test; screenshots with fake matches in a throwaway database |
+| AC-403 | PASS | `pnpm test:e2e` 25/25 |
+
+# Iteration 6: make upcoming matches understandable (requested)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-501 | Each upcoming team shows its world ranking position, or "unranked" | integration + screenshot |
+| AC-502 | Each match shows an importance level, Major highest, with a plain explanation and whose rating it is | unit |
+| AC-503 | Where the bracket says so, the card states where winner and loser go; otherwise it says what is known and never presents an inference as fact | unit + integration |
+| AC-504 | The card shows the tournament stage, the other stages in order, match length and, for table stages, standings | integration + screenshot |
+| AC-505 | A guide explains the terms for someone new to the game | e2e |
+
+# Iteration 7 (requested mid-work)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-601 | Played, live and coming matches are in separately headed views; a match past its start but not updated is not called live without saying so | unit + screenshot |
+| AC-602 | Live and coming matches link to the broadcasts the source publishes (http/https only) | integration |
+| AC-603 | A win estimate is our own, computed from Valve results only, labelled as an estimate with a confidence level and reasons; none when data is too thin | unit + integration |
+| AC-604 | The model's accuracy is measured on matches it had not seen and shown next to a baseline | unit + real data |
+| AC-605 | The age of the live data is visible | screenshot |
+
+# Iteration 8 (requested mid-work)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-701 | The header has Home and grouped menus; every section is reachable by mouse and keyboard | e2e + screenshot |
+| AC-702 | Typing part of a name lists matching teams or players, names starting with it first; one can be picked by mouse or keyboard | integration + e2e |
+| AC-703 | Teams show the logo PandaScore supplies, otherwise the generated initials; no logo is assigned on an ambiguous name | integration + screenshot |
+| AC-704 | Profiles of players, teams, organizations and tournaments show a Wikipedia introduction with credit and licence when one exists for a confirmed identity | integration + screenshot |
+| AC-705 | Official website, Steam and social links appear only when Wikidata records them for a confirmed identity | integration |
+| AC-706 | Every team and player profile has a short summary written from our own data | unit |
+
+## Results for iterations 6 to 8
+
+| ID | Status | Evidence |
+|----|--------|----------|
+| AC-501..504 | PASS | unit and integration tests; screenshots with live PandaScore data |
+| AC-505 | PASS | e2e |
+| AC-601 | PASS | unit test; screenshot. No live match existed, so the live view was only seen empty |
+| AC-602 | PASS | integration test; 13 of 15 live upcoming matches have links |
+| AC-603, 604 | PASS | unit tests; real data: 63.3% on 4,947 unseen matches, level with Valve's ranking (63.5% vs 63.6% on the same 3,246 pairs) |
+| AC-605 | PASS | screenshot |
+| AC-701, 702 | PASS | e2e and a scripted Firefox run: typing, Enter, Escape |
+| AC-703..706 | PASS | unit and integration tests; 784 logos, 154 introductions, 15 Steam profiles |

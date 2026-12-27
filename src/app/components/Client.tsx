@@ -126,9 +126,9 @@ export function ThemeToggle() {
   return <button type="button" onClick={flip} aria-label="Switch between light and dark theme">◐</button>;
 }
 
-export function LocalTime({ iso }: { iso: string }) {
-  const [text, setText] = useState(`${iso.slice(0, 16).replace("T", " ")} UTC`);
-  useEffect(() => setText(new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })), [iso]);
+export function LocalTime({ iso, timeOnly }: { iso: string; timeOnly?: boolean }) {
+  const [text, setText] = useState(`${iso.slice(timeOnly ? 11 : 0, 16).replace("T", " ")} UTC`);
+  useEffect(() => setText(new Date(iso).toLocaleString(undefined, timeOnly ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" })), [iso, timeOnly]);
   return <time dateTime={iso}>{text}</time>;
 }
 

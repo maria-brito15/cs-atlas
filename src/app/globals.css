@@ -58,12 +58,13 @@ td.rank { font:700 20px var(--font-display), sans-serif; width:56px }
 
 .days > div + div { margin-top:6px } .days h3 { padding:8px 0 4px; color:var(--dim) } .days h3 .day > span { color:var(--text) }
 .matches { list-style:none; margin:0; padding:0 }
-.matches li { display:grid; grid-template-columns:minmax(0,1fr) 68px minmax(0,1fr) 42px; gap:8px; align-items:center; padding:6px 8px; border-radius:8px; margin-bottom:3px; background:var(--raised) }
+.matches li { display:grid; grid-template-columns:minmax(0,1fr) 68px minmax(0,1fr) 64px; gap:8px; align-items:center; padding:6px 8px; border-radius:8px; margin-bottom:3px; background:var(--raised) }
+.matches .event { grid-column:1 / -1; text-align:center; font-size:12px; color:var(--dim) }
 .matches .side { display:flex; align-items:center; gap:9px; min-width:0; text-decoration:none } .matches .side span:first-child { overflow-wrap:anywhere }
 .matches .a { justify-content:flex-end; text-align:right } .matches .b { flex-direction:row-reverse; justify-content:flex-end }
 .matches .won { font-weight:600 } .matches .lost { color:var(--loss) }
 .matches .score { text-align:center; font:700 15px var(--font-display), sans-serif; letter-spacing:1px; padding:3px 0; border-radius:6px; background:var(--panel); border:1px solid var(--line); text-decoration:none }
-.tag { text-align:right } .tag em { font:600 11px var(--font-display), sans-serif; font-style:normal; text-transform:uppercase; letter-spacing:.8px; color:var(--dim) } .tag .live { color:var(--accent) }
+.tag { text-align:right; white-space:nowrap } .tag em { font:600 11px var(--font-display), sans-serif; font-style:normal; text-transform:uppercase; letter-spacing:.8px; color:var(--dim) } .tag .live { color:var(--accent) }
 
 .moves { list-style:none; margin:0; padding:0 }
 .moves li { display:grid; grid-template-columns:minmax(80px,.6fr) minmax(0,2fr) auto; gap:12px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line) } .moves li:last-child { border:0 }
@@ -98,7 +99,47 @@ footer { padding-block:24px; color:var(--dim); font-size:12.5px; border-top:1px 
   header { position:static } header .bar, header nav, main, footer { padding-inline:12px }
   h1 { font-size:32px } .hero { padding:16px } .hero .actions { margin-left:0 } .badge.lg { width:56px; height:56px; font-size:24px }
   .podium { grid-template-columns:1fr }
-  .matches li { grid-template-columns:minmax(0,1fr) 52px minmax(0,1fr) } .matches .tag { display:none } .matches .badge { display:none }
+  .matches li { grid-template-columns:minmax(0,1fr) 52px minmax(0,1fr) } .matches li:has(.tag:empty) .tag { display:none } .matches .tag { grid-column:1 / -1; text-align:center } .matches .badge { display:none }
   .moves li { grid-template-columns:1fr auto } .moves .route { grid-column:1 / -1; grid-row:2 }
 }
 @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important } }
+
+.cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap:14px; margin-bottom:8px }
+.dayhead { margin:18px 0 8px; font-size:15px }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; min-width:0 }
+.card.level4 { border-color:color-mix(in srgb, var(--accent) 55%, var(--line)) } .card.level5 { border:2px solid var(--accent); background:linear-gradient(130deg, color-mix(in srgb, var(--accent) 18%, var(--panel)), var(--panel)) }
+.cardtop { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; color:var(--dim); font-size:12.5px }
+.imp { font:700 13px var(--font-display), sans-serif; letter-spacing:.8px; text-transform:uppercase; color:var(--accent); white-space:nowrap }
+.card h3 { margin:6px 0 12px; font-size:14px }
+.versus { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:10px; align-items:center } .versus > span { color:var(--dim); font:700 14px var(--font-display), sans-serif; text-transform:uppercase }
+.contender { display:flex; align-items:center; gap:10px; min-width:0 } .contender b { display:block; overflow-wrap:break-word } .contender div { min-width:0 } .contender small { color:var(--dim); font-size:12px }
+.versus .contender:last-child { flex-direction:row-reverse; text-align:right }
+.rankchip { display:inline-block; padding:0 7px; border-radius:99px; background:var(--line); color:var(--text); font-weight:600 }
+.stakes { margin:12px 0 0; display:grid; gap:5px } .stakes div { display:grid; grid-template-columns:62px 1fr; gap:8px; padding:7px 10px; border-radius:8px; background:var(--raised); border-left:3px solid var(--line) } .stakes .w { border-left-color:var(--win) }
+.stakes dt { font:700 12px var(--font-display), sans-serif; text-transform:uppercase; letter-spacing:.8px; color:var(--dim) } .stakes dd { margin:0 }
+.path { display:flex; flex-wrap:wrap; gap:4px; list-style:none; padding:0; margin:12px 0 0 } .path li { font-size:12px; padding:3px 9px; border-radius:6px; border:1px solid var(--line); color:var(--dim) } .path li small { margin-left:6px; opacity:.8 } .path li[aria-current] { border-color:var(--accent); color:var(--text); font-weight:600 }
+.explain { margin:10px 0 0; font-size:12.5px; color:var(--dim) }
+.chips a[aria-current] { color:var(--accent); font-weight:600 }
+
+.tabs { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin-bottom:12px } .tabs a { text-align:center; padding:10px 6px; border:1px solid var(--line); border-radius:10px; background:var(--panel); font:700 16px var(--font-display), sans-serif; text-transform:uppercase; letter-spacing:.8px; color:var(--dim) }
+.tabs a b { margin-left:4px; padding:0 7px; border-radius:99px; background:var(--line); color:var(--text) } .tabs a[aria-current] { color:var(--text); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, var(--panel)) }
+.phase { margin:0 0 6px; font:700 12px var(--font-display), sans-serif; text-transform:uppercase; letter-spacing:1px; color:var(--dim) } .phase.live { color:#ff5a5a } .phase.due { color:var(--accent) }
+.card.live { border-color:#ff5a5a } .card.played { opacity:.92; border-style:dashed }
+.result { margin:12px 0 0; color:var(--win) }
+.estimate { margin-top:12px; padding:10px 12px; border-radius:8px; background:var(--raised) } .estimate p { margin:0 } .estimate small { color:var(--dim); margin-left:6px }
+.estimate .bar { height:10px; margin:8px 0 4px; border-radius:6px; background:var(--dim); overflow:hidden } .estimate .bar span { display:block; height:100%; background:var(--series); border-right:2px solid var(--raised) }
+.odds { display:flex; justify-content:space-between; gap:10px; font-weight:600; font-size:13px }
+.estimate ul { margin:6px 0 0; padding-left:18px; font-size:12.5px; color:var(--dim) }
+.watch { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:12px 0 0; font-size:13px } .watch a { padding:4px 10px; border:1px solid var(--line); border-radius:99px; background:var(--raised) }
+
+header nav { display:flex; flex-wrap:wrap; overflow:visible; align-items:stretch }
+header nav details { position:relative } header nav summary { list-style:none; cursor:pointer; padding:10px 12px; font:700 14px var(--font-display), sans-serif; text-transform:uppercase; letter-spacing:.8px; color:var(--dim) }
+header nav summary::-webkit-details-marker { display:none } header nav summary::after { content:" ▾" } header nav summary.on, header nav details[open] summary { color:var(--text); box-shadow:inset 0 -3px var(--accent) }
+header nav details ul { position:absolute; z-index:30; top:100%; left:0; min-width:200px; margin:0; padding:6px; list-style:none; background:var(--panel); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px #0006 }
+header nav details ul a { display:block; border:0; box-shadow:none; white-space:nowrap }
+@media (max-width:640px) { header nav details { position:static } header nav details ul { left:8px; right:8px; top:auto } header nav { position:relative } header nav summary { padding:8px 8px; font-size:13px } }
+img.badge.logo { object-fit:contain; background:#1b1f2a; padding:2px }
+.picker { position:relative; flex:1 1 220px } .picker input[role=combobox] { width:100% }
+.picker ul { position:absolute; z-index:20; top:100%; left:0; right:0; margin:4px 0 0; padding:4px; list-style:none; background:var(--panel); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px #0006 }
+.picker li { display:flex; align-items:center; gap:10px; padding:8px; border-radius:7px; cursor:pointer } .picker li[aria-selected=true] { background:var(--raised) } .picker li small { margin-left:auto; color:var(--dim) } .picker li img { object-fit:contain; background:#1b1f2a; border-radius:5px } .picker li > span { width:22px; font-size:11px; color:var(--dim) }
+.prose p { max-width:75ch }

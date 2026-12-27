@@ -63,7 +63,7 @@
 | [Valve Regional Standings](https://github.com/ValveSoftware/counter-strike_regional_standings) | Matches, lineups, rankings and prizes since 2024 (event data provided by HLTV.org) |
 | [Wikidata](https://www.wikidata.org/) (CC0) | Biographies, organizations, awards and some tournaments |
 | Steam Web API | Official news |
-| PandaScore | Schedule and results, optional and not yet tested against the real API |
+| PandaScore | Schedule and results, optional, needs a token |
 
 Details in [licensing](docs/research/licensing.md) and the [permission requests](docs/permissions/README.md).
 
@@ -103,6 +103,8 @@ POSTGRES_PASSWORD=change-me ADMIN_TOKEN=change-me-12-chars podman compose up --b
 | Command | What it does |
 |---|---|
 | `pnpm sync` | Imports and updates the data |
+| `pnpm sync pandascore` | Refreshes only the schedule (token in `.env`) |
+| `pnpm live` | Refreshes the schedule every 5 minutes (for live matches) |
 | `pnpm worker` | Syncs every 6 hours |
 | `pnpm migrate` | Updates the database schema |
 | `pnpm build` and `pnpm start` | Production build |
@@ -158,6 +160,12 @@ pnpm test:e2e                                        # needs imported data
 ## Future improvements
 
 Tournament brackets, map scores, player statistics, live data, history before 2024, e-mail or push notifications and monitoring alerts. Some of this depends on access to new sources.
+
+## Our own analysis
+
+`/analysis` shows a favourite estimate and a ranking computed by this project (player Elo, Valve results only), with accuracy measured on matches the model had not seen. Not for betting.
+
+Logos come from PandaScore; profile text from Wikipedia (CC BY-SA 4.0).
 
 ---
 

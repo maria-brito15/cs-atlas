@@ -49,7 +49,7 @@ test("PandaScore mapping (fixture only, not the live API)", async () => {
   const m = { id: 5, status: "not_started", begin_at: null, scheduled_at: "2027-01-02T18:00:00Z", winner_id: null,
     opponents: [{ opponent: { id: 1, name: "Alpha Esports" } }, { opponent: { id: 2, name: "Charlie" } }],
     results: [{ team_id: 1, score: 0 }], streams_list: [{ raw_url: "javascript:x", main: true }] };
-  assert.equal(await savePandaMatches([m, { ...m, id: 6, opponents: [] }]), 1);
+  assert.equal(await savePandaMatches([m, { ...m, id: 6, opponents: [] }]), 2); // undecided teams are kept
   assert.equal(await savePandaMatches([{ ...m, status: "finished", winner_id: 1, results: [{ team_id: 1, score: 2 }, { team_id: 2, score: 1 }] }]), 1);
   const rows = await sql`SELECT m.status, m.score_a, m.score_b, m.stream_url, t.name FROM match m JOIN team t ON t.id = m.winner WHERE dedup_key = 'pandascore:5'`;
   assert.deepEqual({ ...rows[0] }, { status: "finished", score_a: 2, score_b: 1, stream_url: null, name: "Alpha" });
@@ -59,4 +59,76 @@ test("players of other games never enter the database", async () => {
   const p = (id: string, nick: string, cs: boolean) => ({ id, nick, cs, realName: null, country: null, birth: null, teams: [] });
   await applyPlayers([p("Q1", "moba-only", false), p("Q2", "cs-player", true)]);
   assert.deepEqual((await sql`SELECT nickname FROM player WHERE origin = 'wikidata'`).map((r) => r.nickname), ["cs-player"]);
+});
+
+test("AC-401/402 every page up to the window is read, and the month is listed in order", async () => {
+  const { fetchUpcoming, savePandaMatches } = await import("../src/ingest/pandascore.ts");
+  const now = Date.now(), at = (days: number) => new Date(now + days * 86_400_000).toISOString();
+  const make = (id: number, days: number) => ({ id, status: "not_started", begin_at: at(days), scheduled_at: null, winner_id: null, results: [],
+    opponents: [{ opponent: { id: 1, name: "Alpha" } }, { opponent: { id: 2, name: "Charlie" } }] });
+  const pages = [Array.from({ length: 100 }, (_, i) => make(100 + i, 1 + i / 20)), [make(300, 20), make(301, 45)]];
+  let asked = 0;
+  const found = await fetchUpcoming(async (p) => (asked++, pages[p - 1] ?? []), now);
+  assert.equal(asked, 2);
+  assert.equal(found.length, 101);
+  await savePandaMatches(found);
+  const { upcoming } = await import("../src/lib/queries.ts");
+  const rows = (await upcoming(30)) as unknown as (Awaited<ReturnType<typeof upcoming>>[number] & { dedup_key: string })[];
+  const extra = rows.filter((r) => !(Number(r.dedup_key.split(":")[1]) >= 100 && Number(r.dedup_key.split(":")[1]) <= 301));
+  assert.equal(rows.length - extra.length, 101);
+  assert.ok(rows.every((r, i) => i === 0 || rows[i - 1].starts_at! <= r.starts_at!));
+});
+
+test("undecided teams are stored; a result known to both sources is kept once", async () => {
+  const { savePandaMatches } = await import("../src/ingest/pandascore.ts");
+  const { mergeSources } = await import("../src/ingest/derive.ts");
+  const base = { begin_at: "2025-12-20T15:00:00Z", scheduled_at: null, opponents: [] as { opponent: { id: number; name: string } }[], results: [] as { team_id: number; score: number }[] };
+  assert.equal(await savePandaMatches([{ ...base, id: 900, status: "not_started", winner_id: null }]), 1);
+  const played = { ...base, id: 901, status: "finished", winner_id: 1,
+    opponents: [{ opponent: { id: 2, name: "Bravo Reborn" } }, { opponent: { id: 1, name: "Alpha" } }], results: [{ team_id: 1, score: 2 }, { team_id: 2, score: 0 }] };
+  await savePandaMatches([played]);
+  assert.equal(await mergeSources(), 1);
+  await savePandaMatches([played]); // the next sync brings it again
+  assert.equal(await mergeSources(), 1);
+  const [{ n }] = await sql`SELECT count(*)::int n FROM match WHERE played_on = '2025-12-20'  AND winner IS NOT NULL`;
+  assert.equal(n, 1);
+  const [row] = await sql`SELECT m.score_a, m.score_b, m.winner = m.team_a a_won FROM match m WHERE origin = 'vrs' AND played_on = '2025-12-20'`;
+  assert.deepEqual([row.score_a, row.score_b].sort(), [0, 2]);
+  assert.equal(row.a_won, row.score_a === 2);
+});
+
+test("AC-501/503/504 cards carry rankings, stages and bracket paths", async () => {
+  const { savePandaMatches, saveStage, saveStageDetail } = await import("../src/ingest/pandascore.ts");
+  const { upcomingDetailed } = await import("../src/lib/queries.ts");
+  const soon = new Date(Date.now() + 86_400_000).toISOString();
+  const stage = { id: 70, serie_id: 7, name: "Playoffs", tier: "a", has_bracket: true, begin_at: soon };
+  await savePandaMatches([{ id: 700, status: "not_started", begin_at: soon, scheduled_at: null, winner_id: null, results: [], name: "Upper Bracket Final: Alpha vs Delta",
+    number_of_games: 3, tournament: stage, league: { name: "Cup" }, opponents: [{ opponent: { id: 1, name: "Alpha" } }, { opponent: { id: 4, name: "Delta" } }] }]);
+  await saveStage({ ...stage, id: 69, name: "Group A", begin_at: "2026-01-01T00:00:00Z" }, "Cup", null);
+  await saveStageDetail(70, [{ id: 701, name: "Grand Final: TBD vs TBD", previous_matches: [{ type: "winner", match_id: 700 }] }], []);
+  const card = (await upcomingDetailed({ days: 30 })).find((m) => m.label?.startsWith("Upper Bracket Final"))!;
+  assert.deepEqual([card.rankA, card.rankB], [1, null]);
+  assert.deepEqual(card.stages.map((s) => s.name), ["Group A", "Playoffs"]);
+  assert.equal(card.winnerNext?.label, "Grand Final: TBD vs TBD");
+  assert.equal(card.loserNext, null);
+});
+
+test("AC-602 only web broadcast links are kept, Portuguese before other languages", async () => {
+  const { savePandaMatches } = await import("../src/ingest/pandascore.ts");
+  await savePandaMatches([{ id: 800, status: "running", begin_at: new Date().toISOString(), scheduled_at: null, winner_id: null, results: [], opponents: [],
+    streams_list: [{ raw_url: "javascript:x", main: true }, { raw_url: "https://a.test/en", main: false, language: "en" }, { raw_url: "https://a.test/pt", main: false, language: "pt" }] }]);
+  const [m] = await sql`SELECT streams FROM match WHERE dedup_key = 'pandascore:800'`;
+  assert.deepEqual(m.streams.map((s: { url: string }) => s.url), ["https://a.test/pt", "https://a.test/en"]);
+});
+
+test("AC-702/703 suggestions rank prefixes first; ambiguous names get no logo", async () => {
+  const { saveLogos } = await import("../src/ingest/pandascore.ts");
+  const { suggest } = await import("../src/lib/queries.ts");
+  const logo = "https://cdn-api.pandascore.co/images/team/image/1/a.png";
+  await saveLogos([{ name: "Alpha", image_url: logo }, { name: "Delta", image_url: logo }, { name: "Delta", image_url: logo }, { name: "Charlie", image_url: "https://evil.test/x.png" }]);
+  const rows = await sql`SELECT name, logo_url FROM team WHERE name IN ('Alpha', 'Delta', 'Charlie') ORDER BY name`;
+  assert.deepEqual(rows.map((r) => [r.name, r.logo_url]), [["Alpha", logo], ["Charlie", null], ["Delta", null]]);
+  const hits = await suggest("team", "a");
+  assert.equal(hits[0].name, "Alpha");
+  assert.equal((await suggest("team", "%")).length, 0);
 });

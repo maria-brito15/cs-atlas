@@ -1,7 +1,9 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { cache, type ReactNode } from "react";
+import { sql } from "../../lib/db.ts";
 import type { MatchRow, MoveRow } from "../../lib/queries.ts";
-import { parts, relative } from "../../lib/dates.ts";
+import { LocalTime } from "./Client.tsx";
+import { parts, relative, today } from "../../lib/dates.ts";
 import { badge, flag } from "../../lib/identity.ts";
 
 export const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>;
@@ -29,7 +31,12 @@ export function DateTile({ d }: { d: string }) {
   return <time className="tile" dateTime={d} title={`${p.weekdayLong}, ${p.full}`}><small>{p.weekday}</small><b>{p.day}</b><small>{p.month}</small></time>;
 }
 
-export function Badge({ name, size }: { name: string; size?: "lg" }) {
+// one lookup per request, shared by every badge on the page
+const logos = cache(async () => new Map((await sql`SELECT name, logo_url FROM team WHERE logo_url IS NOT NULL`).map((r) => [r.name as string, r.logo_url as string])));
+
+export async function Badge({ name, size, person }: { name: string; size?: "lg"; person?: boolean }) {
+  const logo = person ? undefined : (await logos()).get(name);
+  if (logo) return <img className={size ? "badge logo lg" : "badge logo"} src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" />;
   const b = badge(name);
   return <span className={size ? "badge lg" : "badge"} style={{ ["--hue" as string]: b.hue }} aria-hidden="true">{b.initials}</span>;
 }
@@ -49,10 +56,10 @@ export function Panel({ title, more, children }: { title: string; more?: string;
   );
 }
 
-export function PageHead({ title, lead, badgeName, children }: { title: string; lead?: ReactNode; badgeName?: string; children?: ReactNode }) {
+export function PageHead({ title, lead, badgeName, person, children }: { title: string; lead?: ReactNode; badgeName?: string; person?: boolean; children?: ReactNode }) {
   return (
     <div className="hero">
-      {badgeName && <Badge name={badgeName} size="lg" />}
+      {badgeName && <Badge name={badgeName} size="lg" person={person} />}
       <div><h1>{title}</h1>{lead && <p>{lead}</p>}</div>
       {children && <div className="actions">{children}</div>}
     </div>
@@ -68,16 +75,19 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
 }
 
 function MatchItem({ m }: { m: MatchRow }) {
-  const side = (id: number, slug: string, name: string, cls: string) => (
+  const side = (id: number | null, slug: string | null, name: string | null, cls: string) => !name ? (
+    <span className={`side ${cls} dim`}><span>TBD</span></span>
+  ) : (
     <Link href={`/teams/${slug}`} className={`side ${cls}${m.winner === id ? " won" : m.winner ? " lost" : ""}`}><span>{name}</span><Badge name={name} /></Link>
   );
   const score = m.score_a != null && m.score_b != null ? `${m.score_a} : ${m.score_b}` : m.winner ? (m.winner === m.team_a ? "W – L" : "L – W") : "vs";
   return (
     <li>
       {side(m.team_a, m.a_slug, m.a_name, "a")}
-      <Link className="score" href={`/matches/${m.id}`} aria-label={`Match details, ${m.a_name} vs ${m.b_name}`}>{score}</Link>
+      <Link className="score" href={`/matches/${m.id}`} aria-label={`Match details, ${m.a_name ?? "TBD"} vs ${m.b_name ?? "TBD"}`}>{score}</Link>
       {side(m.team_b, m.b_slug, m.b_name, "b")}
-      <span className="tag">{m.status === "running" ? <em className="live">Live</em> : m.lan ? <em>LAN</em> : null}</span>
+      <span className="tag">{m.status === "running" ? <em className="live">Live</em> : m.status === "scheduled" && m.starts_at ? <em><LocalTime iso={m.starts_at.toISOString()} timeOnly /></em> : m.lan ? <em>LAN</em> : null}</span>
+      {m.status !== "finished" && m.event_name && <span className="event">{m.event_name}</span>}
     </li>
   );
 }
@@ -85,7 +95,7 @@ function MatchItem({ m }: { m: MatchRow }) {
 /** Matches grouped under one dated heading per day. */
 export function MatchList({ rows, empty = "No matches recorded for this selection." }: { rows: MatchRow[]; empty?: string }) {
   if (!rows.length) return <Empty>{empty}</Empty>;
-  const days = [...Map.groupBy(rows, (m) => m.played_on)];
+  const days = [...Map.groupBy(rows, (m) => (m.status !== "finished" && m.starts_at ? today(m.starts_at) : m.played_on))];
   return (
     <div className="days">
       {days.map(([d, list]) => (

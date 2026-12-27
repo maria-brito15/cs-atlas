@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headToHeadPlayers, matches, playerBySlug, record, teamBySlug } from "../../lib/queries.ts";
 import { str, type Search } from "../../lib/params.ts";
+import { Picker } from "../components/Picker.tsx";
 import { slugify } from "../../lib/text.ts";
 import { Empty, MatchList, Panel, pct, Source, Table } from "../components/ui.tsx";
 
@@ -45,10 +46,12 @@ export default async function Compare({ searchParams }: { searchParams: Search }
   return (
     <>
       <h1>Compare</h1>
+      <ul className="chips">{(["team", "player"] as const).map((t) => <li key={t}><Link href={`/compare?type=${t}`} aria-current={type === t ? "true" : undefined}>{t === "team" ? "Teams" : "Players"}</Link></li>)}</ul>
       <form className="filters">
-        <label>Type<select name="type" defaultValue={type}><option value="team">Teams</option><option value="player">Players</option></select></label>
-        <label>First<input name="a" defaultValue={qa} maxLength={80} /></label>
-        <label>Second<input name="b" defaultValue={qb} maxLength={80} /></label>
+        <input type="hidden" name="type" value={type} />
+        {([["a", "First", qa, a], ["b", "Second", qb, b]] as const).map(([key, label, typed, found]) => (
+          <Picker key={`${type}-${key}-${typed}`} name={key} label={label} type={type} initial={found?.slug ?? ""} initialText={(found && (found.name ?? found.nickname)) ?? typed} />
+        ))}
         <button>Compare</button>
       </form>
       {result}

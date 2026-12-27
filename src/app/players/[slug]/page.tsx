@@ -4,6 +4,8 @@ import { sql } from "../../../lib/db.ts";
 import { awards, matches, moves, playerBySlug, playerByYear, playerStints, record, teammates } from "../../../lib/queries.ts";
 import { parts } from "../../../lib/dates.ts";
 import { page, type Search } from "../../../lib/params.ts";
+import { About } from "../../components/About.tsx";
+import { playerSummary } from "../../../lib/summary.ts";
 import { FollowButton } from "../../components/Client.tsx";
 import { Awards, Day, Empty, Flag, MOVES_NOTE, MatchList, Moves, PageHead, Pager, Panel, Source, Stat, Table, TeamLink, pct } from "../../components/ui.tsx";
 
@@ -25,7 +27,7 @@ export default async function Player({ params, searchParams }: Props) {
   ]);
   return (
     <>
-      <PageHead title={p.nickname} badgeName={p.nickname} lead={<>
+      <PageHead title={p.nickname} badgeName={p.nickname} person lead={<>
         {!p.real_name && !p.country && !p.birth_date && <span>No verified biography</span>}
         {p.real_name && <span>{p.real_name}</span>}
         {p.country && <Flag country={p.country} />}
@@ -37,6 +39,7 @@ export default async function Player({ params, searchParams }: Props) {
       </PageHead>
       {p.uncertain && <p className="warn">Identity uncertain: this nickname played for two teams on the same day, so records below may mix different people.</p>}
       <dl className="stats"><Stat label="Matches" value={rec.played} /><Stat label="Won" value={rec.won} /><Stat label="Win rate" value={pct(rec.won, rec.played)} /><Stat label="LAN wins" value={rec.lan_won} /></dl>
+      <About type="player" id={p.id} written={playerSummary({ name: p.nickname, played: rec.played, won: rec.won, teams: stints.map((s) => s.name), latest: stints[0]?.name ?? null })} />
       <div className="grid">
         <Panel title="Teams observed in match lineups">
           {stints.length ? <Table head={["Team", "First", "Last", "Matches", "Win rate"]}>{stints.map((s) => <tr key={s.slug}><td><TeamLink slug={s.slug} name={s.name} /></td><td><Day d={s.first_seen} /></td><td><Day d={s.last_seen} /></td><td>{s.played}</td><td>{pct(s.won, s.played)}</td></tr>)}</Table> : <Empty>No recorded matches.</Empty>}

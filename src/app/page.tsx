@@ -17,7 +17,7 @@ export default async function Home() {
   const top = dates[0] ? await ranking("global", dates[0], dates[1] ?? null, 10) : [];
   const panels = [
     { id: "following", title: "Following", node: <Panel title="Following"><Following /><Alerts /></Panel> },
-    { id: "upcoming", title: "Live and upcoming", node: <Panel title="Live and upcoming" more="/live"><MatchList rows={upcoming} empty="No schedule source is connected, so no live or upcoming matches are shown." /></Panel> },
+    { id: "upcoming", title: "Live and upcoming", node: <Panel title="Live and upcoming" more="/upcoming"><MatchList rows={upcoming} empty="No schedule source is connected, so no live or upcoming matches are shown." /></Panel> },
     { id: "ranking", title: "World ranking", node: (
       <Panel title="World ranking" more="/rankings">
         {dates[0] && <p className="source">Published <Day d={dates[0]} inline /></p>}

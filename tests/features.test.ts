@@ -61,3 +61,47 @@ test("AC-301 the limit is per client and resets", async () => {
   assert.equal(hit("a", 1000), 0);
   assert.equal(clientKey("6.6.6.6, 10.0.0.1"), "10.0.0.1");
 });
+
+test("AC-502/503 importance and stakes say only what the data supports", async () => {
+  const { importance, outcomes, length } = await import("../src/lib/stakes.ts");
+  assert.equal(importance("PGL", "Major Antwerp 2027", "Playoffs", "s").label, "MAJOR");
+  assert.equal(importance("BLAST", "Major Qualifier", "Group A", "a").label, "Road to a Major");
+  assert.equal(importance("Major League", null, "Playoffs", "d").label, "Small event"); // a name alone is not a Major
+  assert.equal(length(3), "Best of 3: first to win 2 maps");
+  const base = { league: "Cup", stage: "Playoffs", label: "Upper Bracket Final: A vs B", hasBracket: true, bracketKnown: true, winner: { label: "Grand Final: TBD vs TBD", at: null }, loser: { label: "Lower Bracket Final: TBD vs TBD", at: null } };
+  assert.equal(outcomes(base)!.win.text, "Goes to the Grand Final");
+  assert.equal(outcomes(base)!.lose.text, "Drops to the Lower Bracket Final");
+  const final = outcomes({ ...base, label: "Grand Final: A vs B", winner: null, loser: null })!;
+  assert.deepEqual([final.win.text, final.win.certain, final.lose.text], ["Wins Cup", true, "Finishes second"]);
+  assert.equal(outcomes({ ...base, winner: null, loser: null })!.lose.certain, false);
+  assert.equal(outcomes({ ...base, bracketKnown: false }), null);
+  assert.equal(outcomes({ ...base, hasBracket: false }), null);
+});
+
+test("AC-601 a match past its start is not called live", async () => {
+  const { phase } = await import("../src/lib/stakes.ts");
+  const now = new Date("2026-12-26T12:00:00Z"), before = new Date("2026-12-26T11:00:00Z"), after = new Date("2026-12-26T13:00:00Z");
+  assert.deepEqual([phase("scheduled", before, now), phase("running", before, now), phase("scheduled", after, now), phase("finished", before, now)], ["due", "live", "next", "played"]);
+});
+test("AC-603/604 the model learns, is tested only on unseen matches and stays quiet on thin data", async () => {
+  const { replay, estimate } = await import("../src/lib/model.ts");
+  const matches = Array.from({ length: 40 }, (_, i) => ({ date: `2026-${i < 20 ? "01" : "02"}-01`, a: [1], b: [2], aWon: true, rankA: 2, rankB: 1 }));
+  const r = replay(matches, 32, "2026-02-01");
+  assert.ok(r.rating.get(1)! > r.rating.get(2)!);
+  assert.deepEqual([r.test.matches, r.test.accuracy, r.test.rankAccuracy], [20, 1, 0]);
+  const side = (rating: number, games: number) => ({ name: "x", rating, games, lastPlayed: "2026-12-01", form: [true] });
+  assert.equal(estimate(side(1600, 5), side(1500, 50), { a: 0, b: 0 }, "2026-12-26"), null);
+  const e = estimate({ ...side(1700, 50), name: "A" }, { ...side(1500, 50), name: "B" }, { a: 2, b: 1 }, "2026-12-26")!;
+  assert.ok(e.chanceA > 0.7 && e.confidence === "high");
+  assert.match(e.reasons.join(" "), /A rates 200 points higher.*A 2, B 1/);
+  assert.equal(estimate(side(1700, 50), side(1500, 50), { a: 0, b: 0 }, "2027-06-01")!.confidence, "low");
+});
+
+test("AC-705/706 links are validated and summaries state only our records", async () => {
+  const { links } = await import("../src/ingest/wikipedia.ts");
+  const { teamSummary, playerSummary } = await import("../src/lib/summary.ts");
+  assert.deepEqual(links({ site: "javascript:x", steam: "76561197960690195", x: "bad handle", twitch: "gafallen" }).map((l) => l.url),
+    ["https://steamcommunity.com/profiles/76561197960690195", "https://www.twitch.tv/gafallen"]);
+  assert.match(teamSummary({ name: "A", played: 4, won: 3, lanWon: 1, rank: null, lineup: ["x", "y"] }), /won 3 of 4 .*75%.*not in Valve.*x and y/);
+  assert.match(playerSummary({ name: "p", played: 0, won: 0, teams: [], latest: null }), /no recorded match/);
+});

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { sql } from "../../../lib/db.ts";
+import { About } from "../../components/About.tsx";
 import { FollowButton } from "../../components/Client.tsx";
 import { Day, Empty, PageHead, Panel, Source } from "../../components/ui.tsx";
 
@@ -18,6 +19,7 @@ export default async function Event({ params }: { params: Promise<{ slug: string
       </>}>
         <FollowButton kind="event" slug={e.slug} name={e.name} />
       </PageHead>
+      <About type="event" id={e.id} />
       <Panel title="Participants, matches and bracket"><Empty>Unavailable: the connected sources do not link matches to this tournament.</Empty></Panel>
       <Source>{e.source && <a href={e.source} rel="noopener noreferrer">Source: Wikidata ↗</a>}</Source>
     </>
