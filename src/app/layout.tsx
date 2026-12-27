@@ -2,7 +2,7 @@ import "./globals.css";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Barlow, Barlow_Condensed } from "next/font/google";
-import { ThemeToggle } from "./components/Client.tsx";
+import { ThemePicker } from "./components/Client.tsx";
 import { Nav } from "./components/Nav.tsx";
 
 // downloaded at build time and served from this site, so visitors make no third-party request
@@ -16,12 +16,14 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${body.variable} ${display.variable}`}>
       <body>
+        {/* applies the saved theme before the first paint, so pages do not flash the default one */}
+        <script dangerouslySetInnerHTML={{ __html: 'try{var t=localStorage.getItem("csatlas.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}' }} />
         <a className="skip" href="#main">Skip to content</a>
         <header>
           <div className="bar">
             <Link href="/" className="brand"><i aria-hidden="true" />CS<b>ATLAS</b></Link>
             <form action="/search" role="search"><input name="q" type="search" placeholder="Search teams, players, events…" aria-label="Search" maxLength={80} /></form>
-            <ThemeToggle />
+            <ThemePicker />
           </div>
           <Nav />
         </header>

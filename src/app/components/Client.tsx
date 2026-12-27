@@ -110,20 +110,26 @@ export function Dashboard({ panels }: { panels: { id: string; title: string; nod
   );
 }
 
-export function ThemeToggle() {
-  const [theme, setTheme] = useState<string | null>(null);
-  useEffect(() => {
-    const saved = localStorage.getItem("csatlas.theme") ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-    setTheme(saved);
-    document.documentElement.dataset.theme = saved;
-  }, []);
-  const flip = () => {
-    const next = theme === "light" ? "dark" : "light";
-    localStorage.setItem("csatlas.theme", next);
-    document.documentElement.dataset.theme = next;
+const THEMES = [["auto", "Auto"], ["dark", "Dark"], ["light", "Light"], ["ct", "Counter-Terrorist"], ["t", "Terrorist"], ["neon", "Neon"], ["sakura", "Sakura"], ["contrast", "High contrast"]];
+
+export function ThemePicker() {
+  const [theme, setTheme] = useState("auto");
+  useEffect(() => setTheme(document.documentElement.dataset.theme ?? "auto"), []);
+  const choose = (next: string) => {
     setTheme(next);
+    if (next === "auto") {
+      localStorage.removeItem("csatlas.theme");
+      delete document.documentElement.dataset.theme;
+    } else {
+      localStorage.setItem("csatlas.theme", next);
+      document.documentElement.dataset.theme = next;
+    }
   };
-  return <button type="button" onClick={flip} aria-label="Switch between light and dark theme">◐</button>;
+  return (
+    <span className="themes">
+      <select aria-label="Theme" value={theme} onChange={(e) => choose(e.target.value)}>{THEMES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select>
+    </span>
+  );
 }
 
 export function LocalTime({ iso, timeOnly }: { iso: string; timeOnly?: boolean }) {
