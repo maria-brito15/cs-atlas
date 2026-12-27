@@ -28,7 +28,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Nav />
         </header>
         <main id="main">{children}</main>
-        <footer>Data: Valve Regional Standings (event data provided by HLTV.org), Wikidata (CC0), Steam Web API, PandaScore (schedule, broadcasts, team logos), Wikipedia (CC BY-SA). Independent project, not affiliated with Valve or HLTV. <Link href="/coverage">Coverage and limitations</Link></footer>
+        <footer>Data: Valve Regional Standings (event data provided by HLTV.org), Wikidata (CC0), Steam Web API, PandaScore (schedule, broadcasts, team logos), Wikipedia (CC BY-SA). Independent project, not affiliated with Valve or HLTV. <Link href="/about">About</Link> · <Link href="/feedback">Feedback</Link> · <Link href="/coverage">Coverage and limitations</Link></footer>
       </body>
     </html>
   );

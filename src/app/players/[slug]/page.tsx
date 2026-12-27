@@ -1,3 +1,4 @@
+import { Elsewhere } from "../../components/Elsewhere.tsx";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "../../../lib/db.ts";
@@ -24,7 +25,7 @@ export default async function Player({ params, searchParams }: Props) {
   const [rec, stints, years, mates, games, declared, links, transfers, honours] = await Promise.all([
     record({ player: p.id }), playerStints(p.id), playerByYear(p.id), teammates(p.id), matches({ player: p.id, page: pg }),
     sql`SELECT d.team_name, d.started, d.ended, t.slug FROM declared_membership d LEFT JOIN team t ON t.id = d.team_id WHERE d.player_id = ${p.id} ORDER BY d.started DESC NULLS LAST`,
-    sql`SELECT url, confidence FROM external_id WHERE entity_type = 'player' AND entity_id = ${p.id}`,
+    sql`SELECT url, confidence FROM external_id WHERE source = 'wikidata' AND entity_type = 'player' AND entity_id = ${p.id}`,
     moves({ player: p.id }), awards("player", p.id),
   ]);
   return (
@@ -41,6 +42,7 @@ export default async function Player({ params, searchParams }: Props) {
       </PageHead>
       {p.uncertain && <p className="warn">Identity uncertain: this nickname played for two teams on the same day, so records below may mix different people.</p>}
       <dl className="stats"><Stat label="Matches" value={rec.played} /><Stat label="Won" value={rec.won} /><Stat label="Win rate" value={pct(rec.won, rec.played)} /><Stat label="LAN wins" value={rec.lan_won} /></dl>
+      <Elsewhere kind="player" query={p.nickname} direct={(await sql`SELECT external_id q FROM external_id WHERE source = 'hltv' AND entity_type = 'player' AND entity_id = ${p.id} LIMIT 1`).map((r) => ({ label: "HLTV profile", url: `https://www.hltv.org/player/${r.q}/${p.slug}` }))} />
       <Panel title="Timeline"><Timeline items={(await profile("player", p.slug))?.items ?? []} limit={20} /></Panel>
       <About type="player" id={p.id} written={playerSummary({ name: p.nickname, played: rec.played, won: rec.won, teams: stints.map((s) => s.name), latest: stints[0]?.name ?? null })} />
       <div className="grid">

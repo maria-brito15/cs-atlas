@@ -23,7 +23,7 @@ const day = (v?: { value: string }) => (v && /^\d{4}-\d{2}-\d{2}/.test(v.value) 
 const label = (v?: { value: string }) => (v && !/^Q\d+$/.test(v.value) ? v.value : null);
 const SERVICE = 'SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul,pt". }';
 
-export interface WdPlayer { id: string; nick: string; realName: string | null; country: string | null; birth: string | null; cs: boolean; teams: { name: string; start: string | null; end: string | null }[] }
+export interface WdPlayer { hltv?: string; id: string; nick: string; realName: string | null; country: string | null; birth: string | null; cs: boolean; teams: { name: string; start: string | null; end: string | null }[] }
 
 /** A nickname alone is not identity: require a team both sources agree on, and exactly one such candidate. */
 export function corroborate(candidates: WdPlayer[], localTeamKeys: Set<string>): WdPlayer | null {
@@ -32,10 +32,10 @@ export function corroborate(candidates: WdPlayer[], localTeamKeys: Set<string>):
 }
 
 export async function fetchPlayers(): Promise<WdPlayer[]> {
-  const rows = await query(`SELECT ?p ?pLabel ?nick ?real ?countryLabel ?birth ?teamLabel ?start ?end ?cs WHERE {
+  const rows = await query(`SELECT ?p ?pLabel ?nick ?real ?countryLabel ?birth ?teamLabel ?start ?end ?cs ?hltv WHERE {
     { SELECT DISTINCT ?p WHERE { { VALUES ?g { ${GAMES} ${ESPORTS} } ?p wdt:P641 ?g } UNION { VALUES ?g2 { ${GAMES} } ?p wdt:P2416 ?g2 } UNION { ?p wdt:P8878 [] } ?p wdt:P31 wd:Q5 } }
     BIND(${isCs("?p")} AS ?cs)
-    OPTIONAL { ?p wdt:P742 ?nick } OPTIONAL { ?p wdt:P1559 ?real } OPTIONAL { ?p wdt:P27 ?country } OPTIONAL { ?p wdt:P569 ?birth }
+    OPTIONAL { ?p wdt:P8878 ?hltv } OPTIONAL { ?p wdt:P742 ?nick } OPTIONAL { ?p wdt:P1559 ?real } OPTIONAL { ?p wdt:P27 ?country } OPTIONAL { ?p wdt:P569 ?birth }
     OPTIONAL { ?p p:P54 ?m. ?m ps:P54 ?team. OPTIONAL { ?m pq:P580 ?start } OPTIONAL { ?m pq:P582 ?end } }
     ${SERVICE} }`);
   const out = new Map<string, WdPlayer>();
@@ -45,6 +45,7 @@ export async function fetchPlayers(): Promise<WdPlayer[]> {
     if (!nick) continue;
     let p = out.get(id);
     if (!p) out.set(id, (p = { id, nick, realName: r.real?.value ?? null, country: label(r.countryLabel), birth: day(r.birth), cs: r.cs?.value === "true", teams: [] }));
+    if (/^\d+$/.test(r.hltv?.value ?? "")) p.hltv = r.hltv!.value;
     const name = label(r.teamLabel);
     const start = day(r.start), end = day(r.end);
     if (name && !p.teams.some((t) => t.name === name && t.start === start)) p.teams.push({ name, start, end });
@@ -87,6 +88,8 @@ export async function applyPlayers(players: WdPlayer[]): Promise<Stats> {
     for (const { p, id, confidence } of chosen) {
       await sql`UPDATE player SET real_name = ${p.realName}, country = ${p.country}, birth_date = ${p.birth} WHERE id = ${id}`;
       await link("player", p.id, id, confidence);
+      if (p.hltv) await sql`INSERT INTO external_id (source, entity_type, external_id, entity_id, confidence) VALUES ('hltv', 'player', ${p.hltv}, ${id}, ${confidence})
+        ON CONFLICT (source, entity_type, external_id) DO UPDATE SET entity_id = EXCLUDED.entity_id`;
       await sql.begin(async (tx) => {
         await tx`DELETE FROM declared_membership WHERE player_id = ${id} AND origin = 'wikidata'`;
         for (const t of p.teams)

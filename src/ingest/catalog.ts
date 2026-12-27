@@ -20,6 +20,10 @@ export const catalog = {
   id: "majors", name: "Wikipedia Major results (unofficial)", capabilities: ["map scores", "round scores"], requiredEnv: [],
   attribution: "Wikipedia, CC BY-SA 4.0. Unofficial and possibly wrong.", terms: "https://creativecommons.org/licenses/by-sa/4.0/",
   },
+  history: {
+  id: "history", name: "Wikipedia history", capabilities: ["champions", "map pool"], requiredEnv: [],
+  attribution: "Wikipedia, CC BY-SA 4.0. Unofficial.", terms: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
   pandascore: {
   id: "pandascore", name: "PandaScore", capabilities: ["upcoming matches", "running matches", "series scores", "streams"],
   requiredEnv: ["PANDASCORE_TOKEN"], attribution: "Source: PandaScore", terms: "https://www.pandascore.co/terms-and-condition",

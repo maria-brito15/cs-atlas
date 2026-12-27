@@ -197,3 +197,13 @@ test("AC-1302 every home figure query runs", async () => {
   const h = await import("../src/lib/home.ts");
   await Promise.all([h.upsets(), h.streaks(), h.busiestWinners(), h.mapPicks(), h.thisDay(), h.recentBrackets(), h.spotlight()]);
 });
+
+test("AC-1402 feedback is validated and stored; bots are dropped", async () => {
+  const { saveFeedback } = await import("../src/lib/feedback.ts");
+  const f = { kind: "nonsense", message: "Please add dark roast maps", contact: "", website: "" };
+  assert.equal(await saveFeedback({ ...f, message: "short" }), "short");
+  assert.equal(await saveFeedback({ ...f, website: "http://spam" }), "sent");
+  assert.equal(await saveFeedback(f), "sent");
+  const rows = await sql`SELECT kind, contact FROM feedback`;
+  assert.deepEqual(rows.map((r) => [r.kind, r.contact]), [["other", null]]);
+});

@@ -207,3 +207,38 @@ rebuilt; a test now guards it.
 |----|--------|----------|
 | AC-1301 | PASS | unit test; scripted Firefox run: add, remove, reload, reset |
 | AC-1302 | PASS | integration test; screenshots |
+
+# Iteration 15 (requested)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-1401 | An About page says what the site is, where data comes from, its limits and who made it | e2e |
+| AC-1402 | A visitor can send feedback or a suggestion; it is validated, stored and readable only in the admin page | unit + integration + scripted Firefox run |
+
+# Iteration 16 (requested mid-work)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-1501 | A CS2 page explains rounds, game modes and the Active Duty maps (with the date it was true) and shows Valve's latest announcements | e2e + screenshot |
+| AC-1502 | A history page lists champions from the earliest sourced era to CS2, with statistics computed from that list, and says what is missing | fixture test + real import |
+
+## Results for iterations 15 and 16
+
+| ID | Status | Evidence |
+|----|--------|----------|
+| AC-1401 | PASS | e2e and screenshot |
+| AC-1402 | PASS | integration test; scripted Firefox send (test message removed) |
+| AC-1501 | PASS | e2e and screenshot |
+| AC-1502 | PARTIAL | 25 Majors and 12 Esports World Cup titles imported; most CPL and WCG champions not listed |
+
+# Iteration 17 (requested)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-1601 | Each Major shows its MVP with their nationality flag and the champion with the organisation's country flag, blank when unknown | fixture test + real import + screenshot |
+
+# Iteration 18 (requested mid-work)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-1701 | Player, team, match, organization and tournament pages say what is not shown here and link to where it can be read; nothing is copied or embedded | e2e + screenshot |

@@ -7,7 +7,7 @@ const MENUS: [string, [string, string][]][] = [
   ["Matches", [["upcoming", "Schedule"], ["matches", "Results"], ["calendar", "Calendar"], ["events", "Tournaments"], ["brackets", "Brackets"]]],
   ["Teams & players", [["teams", "Teams"], ["players", "Players"], ["organizations", "Organizations"], ["transfers", "Transfers"]]],
   ["Analysis", [["analysis", "Our analysis"], ["rankings", "World rankings"], ["compare", "Compare"]]],
-  ["Learn", [["guide", "Beginner's guide"], ["news", "News"], ["coverage", "Data coverage"]]],
+  ["Learn", [["guide", "Beginner's guide"], ["cs2", "CS2 basics"], ["history", "History & champions"], ["news", "News"], ["coverage", "Data coverage"], ["about", "About"], ["feedback", "Feedback"]]],
 ];
 
 export function Nav() {

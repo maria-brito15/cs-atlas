@@ -6,7 +6,7 @@ const BASE = process.env.BASE ?? "http://localhost:3100";
 const get = async (path: string) => { const r = await fetch(BASE + path); return { status: r.status, text: (await r.text()).replaceAll("<!-- -->", ""), headers: r.headers }; };
 
 const pages: [string, RegExp][] = [
-  ["/upcoming", /PandaScore/], ["/", /World ranking[\s\S]*(today|yesterday|days ago)/], ["/live", /Live now/], ["/matches", /href="\/matches\/\d+"/],
+  ["/upcoming", /PandaScore/], ["/players/kscerato", /More on other sites[\s\S]*liquipedia\.net/], ["/cs2", /Game modes/], ["/history", /Major champions/], ["/", /World ranking[\s\S]*(today|yesterday|days ago)/], ["/live", /Live now/], ["/matches", /href="\/matches\/\d+"/],
   ["/matches?team=furia&from=2026-11-01", /href="\/teams\/furia"/], ["/teams", /href="\/teams\/furia"/], ["/teams/furia", /World ranking history[\s\S]*<polyline/],
   ["/players", /href="\/players\//], ["/players/kscerato", /Teams observed[\s\S]*href="\/teams\/furia"/], ["/events", /href="\/events\//],
   ["/rankings?region=americas", /FURIA/], ["/compare?a=furia&b=vitality", /Head to head: \d+ – \d+/], ["/compare?type=player&a=kscerato&b=zywoo", /As opponents: \d+/],

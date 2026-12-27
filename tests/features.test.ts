@@ -117,3 +117,16 @@ test("AC-1301 optional panels stay off until chosen, and a choice is kept", () =
   assert.deepEqual(arrange(["a", "b"], [], ["b"]), [{ id: "a", hidden: false }, { id: "b", hidden: true }]);
   assert.deepEqual(arrange(["a", "b"], [{ id: "b", hidden: false, wide: true }], ["b"])[0], { id: "b", hidden: false, wide: true });
 });
+
+test("AC-1502 champion tables and the map pool are read from the article layout", async () => {
+  const { parseMajors, parseEswc, parseActiveDuty } = await import("../src/ingest/history.ts");
+  const majors = parseMajors('x\n|-\n! scope="row" | [[A|Cologne 2014]]\n| ESL\n| {{dts|August 14}}–17, 2014\n| [[Ninjas in Pyjamas]]\n| {{align|center|2–1}}\n| [[Fnatic]]\n| ref\n|-\n! scope="row" | Next\n| {{dts|May 1}}, 2027\n| TBD\n|\n|');
+  assert.deepEqual(majors, [{ series: "Major", game: "CS:GO", year: 2014, event: "Cologne 2014", winner: "Ninjas in Pyjamas", runner_up: "Fnatic", result: "2–1", article: "A", winner_page: "Ninjas in Pyjamas" }]);
+  const { parseMvp } = await import("../src/ingest/history.ts");
+  assert.deepEqual(parseMvp('|mvp = [[kennyS|Kenny "kennyS" Schrub]]<ref>x</ref>'), { name: 'Kenny "kennyS" Schrub', page: "kennyS" });
+  assert.equal(parseMvp('|mvp = {{Proper name|Jarosław "pashaBiceps" J}}')!.name, 'Jarosław "pashaBiceps" J');
+  assert.equal(parseMvp("no field"), null);
+  const eswc = parseEswc("===2004===\n|-\n| '''''Counter-Strike'''''<ref>x</ref>\n|| {{flagicon|DEN}} [[The Titans]] || {{flagicon|SWE}} other\n|-\n| '''''Counter-Strike'' Female'''\n|| {{flagicon|GER}} [[SK Gaming]]");
+  assert.deepEqual(eswc.map((e) => [e.year, e.game, e.winner]), [[2004, "CS 1.6", "The Titans"]]);
+  assert.equal(parseActiveDuty("As of July 2026, the seven Active Duty maps in ''Counter-Strike 2'' are Ancient, [[Dust II]] and [[Nuke (Counter-Strike)|Nuke]]."), "July 2026|Ancient,Dust II,Nuke");
+});

@@ -1,3 +1,4 @@
+import { Elsewhere } from "../../components/Elsewhere.tsx";
 import { today } from "../../../lib/dates.ts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -41,6 +42,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
         </div>
       )}
       {m.stage_id && <p><Link className="button" href={`/brackets/${m.stage_id}`}>See the bracket and stage</Link></p>}
+      <Elsewhere kind="match" query={[m.a_name, m.b_name].filter(Boolean).join(" ") || (m.event_name ?? "")} />
       <div className="grid">
         {[[m.team_a, m.a_name], [m.team_b, m.b_name]].filter(([teamId]) => teamId !== null).map(([teamId, name]) => {
           const five = m.lineup.filter((p) => p.team_id === teamId);

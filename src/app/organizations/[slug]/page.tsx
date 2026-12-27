@@ -1,3 +1,4 @@
+import { Elsewhere } from "../../components/Elsewhere.tsx";
 import { notFound } from "next/navigation";
 import { sql } from "../../../lib/db.ts";
 import { awards } from "../../../lib/queries.ts";
@@ -26,6 +27,7 @@ export default async function Organization({ params }: { params: Promise<{ slug:
       <Panel title="Counter-Strike squads">
         {squads.length ? <Table head={["Squad", "Linked by", "Matches", "Win rate", "Last match"]}>{squads.map((t) => <tr key={t.slug}><td><TeamLink slug={t.slug} name={t.name} /></td><td>{t.org_link === "same-name" ? "same name" : "squad naming"}</td><td>{t.played}</td><td>{pct(t.won, t.played)}</td><td><Day d={t.last} /></td></tr>)}</Table> : <Empty>No squad in the database matches this organization by name.</Empty>}
       </Panel>
+      <Elsewhere kind="organization" query={o.name} />
       <Panel title="Awards"><Awards rows={honours} /></Panel>
       <Source><a href={`https://www.wikidata.org/wiki/${o.wikidata_id}`} rel="noopener noreferrer">Source: Wikidata ↗</a> Squad links are made by name, not by an ownership record.</Source>
     </>

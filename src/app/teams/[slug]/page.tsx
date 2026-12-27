@@ -1,3 +1,4 @@
+import { Elsewhere } from "../../components/Elsewhere.tsx";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "../../../lib/db.ts";
@@ -56,6 +57,7 @@ export default async function Team({ params, searchParams }: Props) {
         <Stat label="World rank" value={now && now.as_of === published ? `#${now.position}` : "—"} hint={now && now.as_of === published ? `${now.points} points` : "not in the latest ranking"} />
         <Stat label={`Prize entries (${prizes[0].n})`} value={prizes[0].n ? `$${Math.round(prizes[0].total).toLocaleString("en-US")}` : "—"} />
       </dl>
+      <Elsewhere kind="team" query={team.name} />
       <Panel title="Timeline"><Timeline items={(await profile("team", team.slug))?.items ?? []} limit={20} /></Panel>
       <About type="team" id={team.id} written={teamSummary({ name: team.name, played: rec.played, won: rec.won, lanWon: rec.lan_won, rank: now && now.as_of === published ? now.position : null, lineup: recent.map((p) => p.nickname) })} />
       {org && !ownArticle && <About type="organization" id={team.organization_id} />}
