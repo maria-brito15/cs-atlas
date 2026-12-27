@@ -37,6 +37,9 @@
 - Seguir times, jogadores e torneios, alertas com a página aberta, filtros salvos e layout personalizável
 - Página de cobertura dos dados e painel administrativo somente leitura
 - Temas claro e escuro
+- Perfis com fotos (quando a identidade confere), histórico em Majors, MVPs, desempenho por período, LAN ou online, adversários e mês
+- Partidas com confrontos anteriores e forma recente; lista de líderes entre jogadores
+- Sistema visual único, com sete temas, contraste testado e layout responsivo
 
 ## Tecnologias
 

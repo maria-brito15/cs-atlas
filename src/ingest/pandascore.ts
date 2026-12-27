@@ -4,6 +4,7 @@ import { sql } from "../lib/db.ts";
 import { httpsUrl } from "../lib/text.ts";
 import { getJson } from "./http.ts";
 import { identityIndex } from "./store.ts";
+import { syncPhotos, type PsPlayer } from "./photos.ts";
 import { catalog } from "./catalog.ts";
 import type { Provider, Stats } from "./provider.ts";
 
@@ -162,6 +163,7 @@ export const pandascore: Provider = {
       for (const t of await optional<PsStage>(`/csgo/tournaments?filter[serie_id]=${serieId}&per_page=100`))
         await saveStage(t, list[0].league!.name, list[0].serie?.full_name ?? null);
     stats.logos = await syncLogos((page) => api<PsTeam[]>(`/csgo/teams?per_page=100&page=${page}`));
+    stats.photos = await syncPhotos((page) => api<PsPlayer[]>(`/csgo/players?per_page=100&page=${page}`));
     stats.stages = (await sql`SELECT count(*)::int n FROM stage`)[0].n;
     return stats;
   },

@@ -31,10 +31,12 @@ export function MatchCard({ m }: { m: DetailedMatch }) {
   const a = e ? Math.round(e.chanceA * 100) : 0;
   return (
     <article className={`card level${imp.level} ${when}`}>
-      <p className={`phase ${when}`}>{PHASE[when]}</p>
+      <div className="cardhead">
+        <p className={`phase ${when}`}>{PHASE[when]}</p>
+        <span>{m.starts_at ? <LocalTime iso={m.starts_at.toISOString()} /> : <Day d={m.played_on} inline />}</span>
+      </div>
       <div className="cardtop">
         <span className="imp" title={imp.why}><span aria-hidden="true">{"★".repeat(imp.level)}{"☆".repeat(5 - imp.level)}</span> {imp.label}</span>
-        <span>{m.starts_at ? <LocalTime iso={m.starts_at.toISOString()} /> : <Day d={m.played_on} inline />}</span>
       </div>
       <h3><Link href={`/matches/${m.id}`}>{league}{m.stage?.serie ? ` ${m.stage.serie}` : ""} · {m.stage?.name}{m.label && ` · ${roundName(m.label)}`}</Link></h3>
       <div className="versus"><Side slug={m.a_slug} name={m.a_name} rank={m.rankA} /><span>vs</span><Side slug={m.b_slug} name={m.b_name} rank={m.rankB} /></div>
@@ -44,7 +46,7 @@ export function MatchCard({ m }: { m: DetailedMatch }) {
           <p><b>Our estimate</b> <small>{e.confidence} confidence · an estimate, not a fact</small></p>
           <div className="bar" role="img" aria-label={`${m.a_name} ${a} percent, ${m.b_name} ${100 - a} percent`}><span style={{ width: `${a}%` }} /></div>
           <p className="odds"><span>{m.a_name} {a}%</span><span>{100 - a}% {m.b_name}</span></p>
-          <ul>{e.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+          <details><summary>Why this estimate</summary><ul>{e.reasons.map((r) => <li key={r}>{r}</li>)}</ul></details>
         </div>
       )}
       {!e && when !== "played" && m.a_name && m.b_name && <p className="explain">No estimate: at least one team has too little history in our data.</p>}
@@ -62,9 +64,9 @@ export function MatchCard({ m }: { m: DetailedMatch }) {
       {m.stage && !m.stage.has_bracket && <p className="explain">This stage is a table: every result counts, and the best-placed teams move on.{tableRows.length > 0 && <> Now: {tableRows.map((t) => `${t.name} #${t.rank}${t.wins != null ? ` (${t.wins} wins, ${t.losses} losses)` : ""}`).join(", ")}.</>}</p>}
       {m.bracketKnown && m.stage && <p className="explain"><Link href={`/brackets/${m.stage.ps_id}`}>See the full bracket →</Link></p>}
       {m.stages.length > 1 && (
-        <ol className="path" aria-label="Stages of this tournament">
+        <details><summary>Tournament stages</summary><ol className="path" aria-label="Stages of this tournament">
           {m.stages.map((s) => <li key={s.ps_id} aria-current={s.ps_id === m.stage_id ? "step" : undefined}>{s.name}{s.starts_at && <small>{today(s.starts_at).slice(5).split("-").reverse().join("/")}</small>}</li>)}
-        </ol>
+        </ol></details>
       )}
       <p className="explain">{[imp.why, length(m.best_of), m.stage?.prizepool && `Prize pool of this stage: ${m.stage.prizepool}`, m.stage?.mode === "offline" ? "Played in person (LAN)" : m.stage?.mode === "online" ? "Played online" : null].filter(Boolean).join(" · ")}</p>
     </article>

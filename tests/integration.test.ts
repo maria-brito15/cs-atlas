@@ -207,3 +207,25 @@ test("AC-1402 feedback is validated and stored; bots are dropped", async () => {
   const rows = await sql`SELECT kind, contact FROM feedback`;
   assert.deepEqual(rows.map((r) => [r.kind, r.contact]), [["other", null]]);
 });
+
+test("AC-1902 Major record and splits are counted from stored lineups", async () => {
+  const { splits, majorRuns, mvpAwards } = await import("../src/lib/insights.ts");
+  const [a] = await sql`INSERT INTO team (slug, name, name_key, origin) VALUES ('t-x', 'Xray', 'xray', 't') RETURNING id`;
+  const [b] = await sql`INSERT INTO team (slug, name, name_key, origin) VALUES ('t-y', 'Yankee', 'yankee', 't') RETURNING id`;
+  const [p] = await sql`INSERT INTO player (slug, nickname, nick_key, origin) VALUES ('p-x', 'Xavi', 'xavi', 't') RETURNING id`;
+  const source = "https://en.wikipedia.org/wiki/Test_Major_2030";
+  for (const [i, winner, lan] of [[1, a.id, true], [2, b.id, false]] as const) {
+    const [m] = await sql`INSERT INTO match (dedup_key, played_on, status, team_a, team_b, winner, lan, origin, map_source, verified_at)
+      VALUES (${"ins" + i}, ${`2026-01-0${i}`}, 'finished', ${a.id}, ${b.id}, ${winner}, ${lan}, 't', ${source}, now()) RETURNING id`;
+    await sql`INSERT INTO match_player (match_id, player_id, team_id) VALUES (${m.id}, ${p.id}, ${a.id})`;
+  }
+  await sql`INSERT INTO champion (series, game, year, event, winner, runner_up, ord, article, mvp, source_url)
+    VALUES ('Major', 'CS2', 2030, 'Test 2030', 'Team Xray', 'Yankee', 999, 'Test Major 2030', 'A "Xavi" B', 'x')`;
+  const s = await splits({ player: p.id }, "all");
+  assert.deepEqual(s.context.slice(0, 3).map((c) => [c.label, c.played, c.won]), [["All matches", 2, 1], ["On LAN", 1, 1], ["Online", 1, 0]]);
+  assert.deepEqual(s.months.map((m) => [m.month, m.won]), [["2026-01", 1]]);
+  const [run] = await majorRuns({ player: p.id });
+  assert.deepEqual([run.finish, run.played, run.won, run.team], ["Champion", 2, 1, "Xray"]);
+  assert.equal((await majorRuns({ team: b.id }))[0].finish, "Runner-up");
+  assert.equal((await mvpAwards("xavi")).length, 1);
+});

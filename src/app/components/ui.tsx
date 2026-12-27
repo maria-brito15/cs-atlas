@@ -34,9 +34,10 @@ export function DateTile({ d }: { d: string }) {
 // one lookup per request, shared by every badge on the page
 const logos = cache(async () => new Map((await sql`SELECT name, logo_url FROM team WHERE logo_url IS NOT NULL`).map((r) => [r.name as string, r.logo_url as string])));
 
-export async function Badge({ name, size, person }: { name: string; size?: "lg"; person?: boolean }) {
-  const logo = person ? undefined : (await logos()).get(name);
-  if (logo) return <img className={size ? "badge logo lg" : "badge logo"} src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" />;
+export async function Badge({ name, size, person, photo }: { name: string; size?: "lg"; person?: boolean; photo?: string | null }) {
+  // the full photos are ~220 KB each; the CDN's thumbnail is enough at these sizes
+  const logo = person ? photo?.replace(/\/([^/]+)$/, "/thumb_$1") : (await logos()).get(name);
+  if (logo) return <img className={`badge ${person ? "photo" : "logo"}${size ? " lg" : ""}`} src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" />;
   const b = badge(name);
   return <span className={size ? "badge lg" : "badge"} style={{ ["--hue" as string]: b.hue }} aria-hidden="true">{b.initials}</span>;
 }
@@ -47,19 +48,19 @@ export function TeamLink({ slug, name }: { slug: string; name: string }) {
   return <Link className="team" href={`/teams/${slug}`}><Badge name={name} /><span>{name}</span></Link>;
 }
 
-export function Panel({ title, more, children }: { title: string; more?: string; children: ReactNode }) {
+export function Panel({ title, more, id, children }: { title: string; more?: string; id?: string; children: ReactNode }) {
   return (
-    <section className="panel">
+    <section className="panel" id={id}>
       <h2><span>{title}</span>{more && <Link href={more}>View all →</Link>}</h2>
       {children}
     </section>
   );
 }
 
-export function PageHead({ title, lead, badgeName, person, children }: { title: string; lead?: ReactNode; badgeName?: string; person?: boolean; children?: ReactNode }) {
+export function PageHead({ title, lead, badgeName, person, photo, children }: { title: string; lead?: ReactNode; badgeName?: string; person?: boolean; photo?: string | null; children?: ReactNode }) {
   return (
     <div className="hero">
-      {badgeName && <Badge name={badgeName} size="lg" person={person} />}
+      {badgeName && <Badge name={badgeName} size="lg" person={person} photo={photo} />}
       <div><h1>{title}</h1>{lead && <p>{lead}</p>}</div>
       {children && <div className="actions">{children}</div>}
     </div>

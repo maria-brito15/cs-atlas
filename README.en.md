@@ -37,6 +37,9 @@
 - Follow teams, players and tournaments, alerts while the page is open, saved filters and a custom layout
 - Data coverage page and a read-only admin page
 - Light and dark themes
+- Profiles with photos (when identity checks out), Major record, MVPs, and performance by period, LAN or online, opponent and month
+- Match pages with earlier meetings and recent form; a player leaderboard
+- One design system, seven themes with tested contrast, responsive layout
 
 ## Tech stack
 

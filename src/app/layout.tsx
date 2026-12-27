@@ -19,7 +19,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {/* applies the saved theme before the first paint, so pages do not flash the default one */}
         <script dangerouslySetInnerHTML={{ __html: 'try{var t=localStorage.getItem("csatlas.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}' }} />
         <a className="skip" href="#main">Skip to content</a>
-        <header>
+        <header className="top">
           <div className="bar">
             <Link href="/" className="brand"><i aria-hidden="true" />CS<b>ATLAS</b></Link>
             <form action="/search" role="search"><input name="q" type="search" placeholder="Search teams, players, events…" aria-label="Search" maxLength={80} /></form>
@@ -28,7 +28,12 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Nav />
         </header>
         <main id="main">{children}</main>
-        <footer>Data: Valve Regional Standings (event data provided by HLTV.org), Wikidata (CC0), Steam Web API, PandaScore (schedule, broadcasts, team logos), Wikipedia (CC BY-SA). Independent project, not affiliated with Valve or HLTV. <Link href="/about">About</Link> · <Link href="/feedback">Feedback</Link> · <Link href="/coverage">Coverage and limitations</Link></footer>
+        <footer>
+          <div>
+            <p>Data: Valve Regional Standings (event data provided by HLTV.org), Wikidata (CC0), Steam Web API, PandaScore (schedule, broadcasts, team logos, player photos), Wikipedia (CC BY-SA). Independent project, not affiliated with Valve or HLTV.</p>
+            <nav aria-label="Site"><Link href="/about">About</Link><Link href="/feedback">Feedback</Link><Link href="/coverage">Coverage and limitations</Link></nav>
+          </div>
+        </footer>
       </body>
     </html>
   );

@@ -130,3 +130,20 @@ test("AC-1502 champion tables and the map pool are read from the article layout"
   assert.deepEqual(eswc.map((e) => [e.year, e.game, e.winner]), [[2004, "CS 1.6", "The Titans"]]);
   assert.equal(parseActiveDuty("As of July 2026, the seven Active Duty maps in ''Counter-Strike 2'' are Ancient, [[Dust II]] and [[Nuke (Counter-Strike)|Nuke]]."), "July 2026|Ancient,Dust II,Nuke");
 });
+
+test("AC-1901 photos need nickname plus team or real name, and a single candidate", async () => {
+  const { matchPhotos } = await import("../src/ingest/photos.ts");
+  const url = (n: number) => `https://cdn-api.pandascore.co/images/player/image/${n}.png`;
+  const source = [
+    { name: "Ace", image_url: url(1), current_team: { name: "FURIA" } },
+    { name: "Ace", image_url: url(2), current_team: { name: "Other" } },
+    { name: "Bee", image_url: url(3), first_name: "João", last_name: "Silva" },
+    { name: "Cee", image_url: "https://example.com/x.png", current_team: { name: "FURIA" } },
+  ];
+  assert.deepEqual(matchPhotos(source, [
+    { id: 1, nickname: "ace", real_name: null, team: "FURIA" },
+    { id: 2, nickname: "Bee", real_name: "Joao Silva", team: null },
+    { id: 3, nickname: "Cee", real_name: null, team: "FURIA" },
+    { id: 4, nickname: "Ace", real_name: null, team: null },
+  ]), [{ id: 1, url: url(1) }, { id: 2, url: url(3) }]);
+});

@@ -242,3 +242,44 @@ rebuilt; a test now guards it.
 | ID | Criterion | Verification |
 |----|-----------|--------------|
 | AC-1701 | Player, team, match, organization and tournament pages say what is not shown here and link to where it can be read; nothing is copied or embedded | e2e + screenshot |
+
+# Iteration 19: visual and usability overhaul (branch design/complete-ui-overhaul)
+
+Unchanged: routes, queries, APIs, data, themes and every existing feature.
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-1801 | One token-based stylesheet: colours come from theme tokens, spacing, radius and type from shared scales, no later block overriding an earlier one for the same rule | code review |
+| AC-1802 | Every theme has at least 4.5:1 contrast for text, muted text, accent, win and live colours on page, panel and raised surfaces | unit test |
+| AC-1803 | No page scrolls sideways at 320, 390, 768, 1280 or 1920 px | scripted Firefox |
+| AC-1804 | Match cards keep estimate, reasons, watch links, stakes and stages, with secondary detail collapsible | e2e + screenshot |
+| AC-1805 | Team, player and match pages lead with their own data; outside links come after it; profiles have in-page section links | screenshot |
+| AC-1806 | Slow list pages show a skeleton; unknown addresses still answer 404 | e2e |
+| AC-1807 | Existing unit, integration and end-to-end tests, type check and build pass | commands |
+
+# Iteration 20: richer profiles (same branch; added mid-work)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-1901 | A player photo is attached only when one PandaScore entry matches the nickname plus the team or real name; otherwise initials show | fixture test + real sync |
+| AC-1902 | Player and team pages show Major record and finals (2024 on, from recorded Major lineups), MVPs, and splits by period, LAN/online, ranked opponents, month and opponent, computed from stored matches and labelled with their coverage | integration test + screenshot |
+| AC-1903 | Match pages show earlier meetings and each side's recent form | e2e + screenshot |
+| AC-1904 | Event pages list matches when the schedule carries the same event name, and say so when it does not | screenshot |
+| AC-1905 | Equipment and settings are never shown as data; the page links out and says why | screenshot |
+
+## Results for iterations 19 and 20
+
+| ID | Status | Evidence |
+|----|--------|----------|
+| AC-1801 | PASS | one rewritten stylesheet on shared tokens, reviewed by reading |
+| AC-1802 | PASS | tests/contrast.test.ts, dark, six named themes |
+| AC-1803 | PASS | scripted Firefox, no sideways scroll at 320, 390, 768, 1280, 1920 |
+| AC-1804 | PASS | e2e; screenshot of the schedule |
+| AC-1805 | PASS | screenshots of team, player and match pages |
+| AC-1806 | PARTIAL | unknown addresses answer 404 (e2e); skeletons were not observed in a browser |
+| AC-1807 | PASS | type check, 43 unit and integration tests, 28 end-to-end, build; the project has no lint script |
+| AC-1901 | PASS | fixture test; real sync attached 200 photos |
+| AC-1902 | PASS | integration test and screenshots; Singapore 2026 champion lineup missing and stated on the page |
+| AC-1903 | PASS | screenshot of a match page |
+| AC-1904 | NOT VERIFIED | no listed event currently shares a name with a scheduled event, so the match list never renders on real data |
+| AC-1905 | PASS | text present on the player page; no equipment data stored |
