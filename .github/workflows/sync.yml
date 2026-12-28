@@ -1,0 +1,27 @@
+# Fills the hosted database. Needs the DATABASE_URL repository secret; does nothing without it.
+name: Sync data
+on:
+  schedule: [{ cron: "17 */6 * * *" }]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: sync }
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      PANDASCORE_TOKEN: ${{ secrets.PANDASCORE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.DATABASE_URL != ''
+      - uses: pnpm/action-setup@v4
+        if: env.DATABASE_URL != ''
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v4
+        if: env.DATABASE_URL != ''
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+        if: env.DATABASE_URL != ''
+      - run: node src/ingest/run.ts
+        if: env.DATABASE_URL != ''

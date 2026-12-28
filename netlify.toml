@@ -1,0 +1,10 @@
+# Next.js is detected and served by Netlify's adapter. DATABASE_URL (and ADMIN_TOKEN) are set in the Netlify UI.
+[build]
+  command = "pnpm build"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# only production deploys migrate, so a preview build cannot change the live schema
+[context.production]
+  command = "node src/ingest/migrate.ts && pnpm build"
