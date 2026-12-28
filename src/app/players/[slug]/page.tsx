@@ -13,7 +13,7 @@ import { profile } from "../../../lib/timeline.ts";
 import { About } from "../../components/About.tsx";
 import { playerSummary } from "../../../lib/summary.ts";
 import { FollowButton } from "../../components/Client.tsx";
-import { Awards, Day, Empty, Flag, MOVES_NOTE, MatchList, Moves, PageHead, Pager, Panel, Source, Stat, Table, TeamLink, pct } from "../../components/ui.tsx";
+import { Awards, Badge, Day, Empty, Flag, Form, More, MOVES_NOTE, MatchList, Moves, Pager, Panel, Profile, Source, Stat, Table, pct } from "../../components/ui.tsx";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Search };
 export async function generateMetadata({ params }: Props) {
@@ -36,11 +36,14 @@ export default async function Player({ params, searchParams }: Props) {
   const [perf, majors, mvps, titles] = await Promise.all([splits({ player: p.id }, period), majorRuns({ player: p.id }), mvpAwards(p.nickname), majorTitles(p.id)]);
   const hltv = await sql`SELECT external_id q FROM external_id WHERE source = 'hltv' AND entity_type = 'player' AND entity_id = ${p.id} LIMIT 1`;
   const age = p.birth_date && !p.birth_date.endsWith("-01-01") ? Math.floor((Date.parse(today()) - Date.parse(p.birth_date)) / 31_557_600_000) : null;
+  const form = pg === 1 ? games.slice(0, 10).reverse() : [];
+  const sideOf = new Map((await sql`SELECT match_id, team_id FROM match_player WHERE player_id = ${p.id} AND match_id = ANY(${form.map((g) => g.id)})`).map((r) => [r.match_id as number, r.team_id as number]));
+  const since = stints.length ? stints.map((s) => s.first_seen as string).sort()[0].slice(0, 4) : null;
+  const timeline = (await profile("player", p.slug))?.items ?? [];
   return (
     <>
-      <PageHead title={p.nickname} badgeName={p.nickname} person photo={p.photo_url} lead={<>
+      <Profile eyebrow="Player" title={p.nickname} badgeName={p.nickname} person photo={p.photo_url} subtitle={p.real_name} facts={<>
         {!p.real_name && !p.country && !p.birth_date && <span>No verified biography</span>}
-        {p.real_name && <span>{p.real_name}</span>}
         {p.country && <Flag country={p.country} />}
         {p.birth_date && <span>Born {p.birth_date.endsWith("-01-01") ? p.birth_date.slice(0, 4) : parts(p.birth_date).full}{age !== null && ` (${age})`}</span>}
         {stints[0] && <span>Last played for <Link href={`/teams/${stints[0].slug}`}>{stints[0].name}</Link></span>}
@@ -48,40 +51,58 @@ export default async function Player({ params, searchParams }: Props) {
       </>}>
         <FollowButton kind="player" slug={p.slug} name={p.nickname} />
         <Link className="button" href={`/compare?type=player&a=${p.slug}`}>Compare</Link>
-      </PageHead>
+      </Profile>
       {p.uncertain && <p className="warn">Identity uncertain: this nickname played for two teams on the same day, so records below may mix different people.</p>}
       <dl className="stats">
-        <Stat label="Matches" value={rec.played} /><Stat label="Won" value={rec.won} /><Stat label="Win rate" value={pct(rec.won, rec.played)} /><Stat label="LAN wins" value={rec.lan_won} />
-        <Stat label="Major titles" value={titles.length} hint={titles.length ? titles.map((t) => t.year).join(", ") : undefined} />
-        <Stat label="Major MVPs" value={mvps.length} />
+        <Stat label="Win rate" value={pct(rec.won, rec.played)} hint={since ? `${rec.won} of ${rec.played} matches since ${since}` : "no recorded match"} />
+        <Stat label="Matches" value={rec.played} hint="recorded in Valve's data" />
+        <Stat label="LAN wins" value={rec.lan_won} hint="played in person" />
+        <Stat label="Major titles" value={titles.length} hint={titles.length ? titles.map((t) => t.year).join(", ") : "none in published rosters"} />
+        <Stat label="Major MVPs" value={mvps.length} hint={mvps.length ? mvps.map((m) => m.year).join(", ") : "none recorded"} />
       </dl>
       <SectionNav items={[["achievements", "Achievements"], ["performance", "Performance"], ["career", "Career"], ["matches", "Matches"], ["more", "Setup and links"]]} />
 
-      <div className="grid" id="achievements">
+      {form.length > 0 && (
+        <Panel title="Recent form">
+          <Form games={form} team={(g) => sideOf.get(g.id) ?? null} />
+          <p className="source">Last {form.length} recorded matches, oldest to newest.</p>
+        </Panel>
+      )}
+
+      <section id="achievements" aria-label="Achievements">
         <Panel title="Major titles">
-          {titles.length ? <ul className="list">{titles.map((t) => <li key={t.event}><span className="medal gold">Champion</span><div>{t.event}<small>with {t.winner} · {t.game}{t.result && ` · final ${t.result}`}</small></div></li>)}</ul> : <Empty>No Major title in the published winning rosters.</Empty>}
+          {titles.length ? <ul className="trophies">{titles.map((t) => <li key={t.event}><span className="medal gold">Champion</span><b>{t.event}</b><small>with {t.winner} · {t.game}{t.result && ` · final ${t.result}`}</small></li>)}</ul> : <Empty>No Major title in the published winning rosters.</Empty>}
           <Source>Winning rosters of every Valve Major since 2013, from Wikipedia.</Source>
         </Panel>
-        <Panel title="Recorded Major matches"><MajorTable runs={majors} /></Panel>
-        <Panel title="Major MVP awards">{mvps.length ? <ul className="list">{mvps.map((m) => <li key={m.event}><span className="medal gold">MVP</span><div>{m.event}<small>{m.year} · won by {m.winner}</small></div></li>)}</ul> : <Empty>No Major MVP recorded.</Empty>}</Panel>
+        <div className="grid">
+          <Panel title="Recorded Major matches"><MajorTable runs={majors} /></Panel>
+          <Panel title="Major MVP awards">{mvps.length ? <ul className="list">{mvps.map((m) => <li key={m.event}><span className="medal gold">MVP</span><div>{m.event}<small>{m.year} · won by {m.winner}</small></div></li>)}</ul> : <Empty>No Major MVP recorded.</Empty>}</Panel>
+        </div>
         <Panel title="Awards"><Awards rows={honours} /></Panel>
-      </div>
+      </section>
 
       <Performance data={perf} range={period} />
 
       <div id="career">
         <div className="grid">
           <Panel title="Teams observed in match lineups">
-            {stints.length ? <Table head={["Team", "First", "Last", "Matches", "Win rate"]}>{stints.map((s) => <tr key={s.slug}><td><TeamLink slug={s.slug} name={s.name} /></td><td><Day d={s.first_seen} /></td><td><Day d={s.last_seen} /></td><td>{s.played}</td><td>{pct(s.won, s.played)}</td></tr>)}</Table> : <Empty>No recorded matches.</Empty>}
+            {stints.length ? <ul className="career">{stints.map((s) => (
+              <li key={s.slug}>
+                <Badge name={s.name} size="lg" />
+                <div><b><Link href={`/teams/${s.slug}`}>{s.name}</Link></b><small>{parts(s.first_seen).full} to {parts(s.last_seen).full}</small></div>
+                <div className="num"><b>{pct(s.won, s.played)}</b><small>{s.played} matches</small></div>
+              </li>
+            ))}</ul> : <Empty>No recorded matches.</Empty>}
+            <Source>Dates are the first and last recorded match, not contract dates.</Source>
           </Panel>
           <Panel title="Career history per Wikidata">
             {declared.length ? <Table head={["Team", "From", "To"]}>{declared.map((d, i) => <tr key={i}><td>{d.slug ? <Link href={`/teams/${d.slug}`}>{d.team_name}</Link> : d.team_name}</td><td><Day d={d.started} /></td><td><Day d={d.ended} /></td></tr>)}</Table> : <Empty>No corroborated career data.</Empty>}
           </Panel>
           <Panel title="By year">{years.length ? <Table head={["Year", "Matches", "Win rate"]}>{years.map((y) => <tr key={y.y}><td>{y.y}</td><td>{y.played}</td><td>{pct(y.won, y.played)}</td></tr>)}</Table> : <Empty>No data.</Empty>}</Panel>
-          <Panel title="Most frequent teammates">{mates.length ? <ul className="chips">{mates.map((m) => <li key={m.slug}><Link href={`/players/${m.slug}`}>{m.nickname}</Link> {m.together}</li>)}</ul> : <Empty>No data.</Empty>}</Panel>
+          <Panel title="Most frequent teammates">{mates.length ? <><ul className="chips">{mates.map((m) => <li key={m.slug}><Link href={`/players/${m.slug}`}>{m.nickname}</Link> <span className="dim">{m.together}</span></li>)}</ul><Source>The number is matches played together.</Source></> : <Empty>No data.</Empty>}</Panel>
         </div>
-        <Panel title="Timeline"><Timeline items={(await profile("player", p.slug))?.items ?? []} limit={20} /></Panel>
         <Panel title="Roster moves"><Moves rows={transfers} /><Source>{MOVES_NOTE}</Source></Panel>
+        <More title="Timeline"><Timeline items={timeline} limit={20} /></More>
       </div>
 
       <Panel title="Matches" id="matches"><MatchList rows={games} /><Pager page={pg} count={games.length} params={{ range: period }} /></Panel>

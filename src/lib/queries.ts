@@ -32,7 +32,7 @@ export async function matches(f: MatchFilter = {}): Promise<MatchRow[]> {
 export async function match(id: number) {
   const [m] = await sql<MatchRow[]>`${MATCH} WHERE m.id = ${id}`;
   if (!m) return null;
-  const lineup = await sql`SELECT p.slug, p.nickname, mp.team_id FROM match_player mp JOIN player p ON p.id = mp.player_id WHERE mp.match_id = ${id} ORDER BY p.nick_key`;
+  const lineup = await sql`SELECT p.slug, p.nickname, p.photo_url, mp.team_id FROM match_player mp JOIN player p ON p.id = mp.player_id WHERE mp.match_id = ${id} ORDER BY p.nick_key`;
   return { ...m, lineup };
 }
 
@@ -44,19 +44,33 @@ export async function playerBySlug(slug: string) {
 }
 
 export const teams = (q: string, pg: number, f: { country?: string; ranked?: boolean; sort?: string } = {}) => sql`
-  SELECT t.slug, t.name, t.country, r.position, r.points,
-    (SELECT count(*)::int FROM match m WHERE t.id IN (m.team_a, m.team_b) AND m.status = 'finished') played
-  FROM team t LEFT JOIN ranking_entry r ON r.team_id = t.id AND r.source = 'vrs' AND r.region = 'global'
-    AND r.as_of = (SELECT max(as_of) FROM ranking_entry WHERE region = 'global')
-  WHERE true ${q ? sql`AND t.name ILIKE ${like(q)}` : sql``} ${f.country ? sql`AND t.country = ${f.country}` : sql``} ${f.ranked ? sql`AND r.position IS NOT NULL` : sql``}
-  ORDER BY ${f.sort === "name" ? sql`t.name` : f.sort === "played" ? sql`played DESC, t.name` : sql`r.position NULLS LAST, t.name`}, t.id LIMIT ${PAGE} OFFSET ${(pg - 1) * PAGE}`;
+  WITH latest AS (SELECT max(as_of) d FROM ranking_entry WHERE region = 'global'),
+  prev AS (SELECT max(as_of) d FROM ranking_entry, latest WHERE region = 'global' AND as_of < latest.d),
+  page AS (
+    SELECT t.id, t.slug, t.name, t.country, r.position, r.points, r.roster, c.played, c.won,
+      row_number() OVER (ORDER BY ${f.sort === "name" ? sql`t.name` : f.sort === "played" ? sql`c.played DESC, t.name` : sql`r.position NULLS LAST, t.name`}, t.id) n
+    FROM team t LEFT JOIN ranking_entry r ON r.team_id = t.id AND r.source = 'vrs' AND r.region = 'global' AND r.as_of = (SELECT d FROM latest)
+      CROSS JOIN LATERAL (SELECT count(*)::int played, count(*) FILTER (WHERE m.winner = t.id)::int won FROM match m
+        WHERE t.id IN (m.team_a, m.team_b) AND m.status = 'finished') c
+    WHERE true ${q ? sql`AND t.name ILIKE ${like(q)}` : sql``} ${f.country ? sql`AND t.country = ${f.country}` : sql``} ${f.ranked ? sql`AND r.position IS NOT NULL` : sql``}
+    ORDER BY n LIMIT ${PAGE} OFFSET ${(pg - 1) * PAGE})
+  SELECT page.*, (SELECT min(p.position) FROM ranking_entry p WHERE p.team_id = page.id AND p.region = 'global' AND p.as_of = (SELECT d FROM prev)) previous
+  FROM page ORDER BY n`;
 
 export const players = (q: string, pg: number, f: { country?: string; team?: number; since?: string | null; sort?: string } = {}) => sql`
-  SELECT p.slug, p.nickname, p.real_name, p.country, p.uncertain, p.last_seen, t.name team, t.slug team_slug
-  FROM player p LEFT JOIN team t ON t.id = p.last_team
-  WHERE true ${q ? sql`AND (p.nickname ILIKE ${like(q)} OR p.real_name ILIKE ${like(q)})` : sql``} ${f.country ? sql`AND p.country = ${f.country}` : sql``}
-    ${f.team ? sql`AND p.last_team = ${f.team}` : sql``} ${f.since ? sql`AND p.last_seen >= ${f.since}` : sql``}
-  ORDER BY ${f.sort === "name" ? sql`p.nick_key` : sql`p.last_seen DESC NULLS LAST, p.nick_key`}, p.id LIMIT ${PAGE} OFFSET ${(pg - 1) * PAGE}`;
+  WITH page AS (
+    SELECT p.id, p.slug, p.nickname, p.real_name, p.country, p.uncertain, p.last_seen, p.photo_url, t.name team, t.slug team_slug,
+      row_number() OVER (ORDER BY ${f.sort === "name" ? sql`p.nick_key` : f.sort === "recent" ? sql`p.last_seen DESC NULLS LAST, p.nick_key` : sql`r.position NULLS LAST, p.last_seen DESC NULLS LAST, p.nick_key`}, p.id) n
+    FROM player p LEFT JOIN team t ON t.id = p.last_team
+      LEFT JOIN (SELECT team_id, min(position) position FROM ranking_entry WHERE region = 'global'
+        AND as_of = (SELECT max(as_of) FROM ranking_entry WHERE region = 'global') GROUP BY team_id) r ON r.team_id = p.last_team
+    WHERE true ${q ? sql`AND (p.nickname ILIKE ${like(q)} OR p.real_name ILIKE ${like(q)})` : sql``} ${f.country ? sql`AND p.country = ${f.country}` : sql``}
+      ${f.team ? sql`AND p.last_team = ${f.team}` : sql``} ${f.since ? sql`AND p.last_seen >= ${f.since}` : sql``}
+    ORDER BY n LIMIT ${PAGE} OFFSET ${(pg - 1) * PAGE})
+  SELECT page.*, c.played, c.won FROM page CROSS JOIN LATERAL (
+    SELECT count(*)::int played, count(*) FILTER (WHERE m.winner = mp.team_id)::int won FROM match_player mp JOIN match m ON m.id = mp.match_id
+    WHERE mp.player_id = page.id AND m.status = 'finished') c
+  ORDER BY n`;
 
 export async function record(f: { team?: number; player?: number }) {
   const [r] = f.team
@@ -115,6 +129,12 @@ export const moves = (f: { team?: number; player?: number; limit?: number; page?
 
 export const awards = (type: "player" | "organization", id: number) =>
   sql`SELECT DISTINCT name, year, source_url FROM award WHERE entity_type = ${type} AND entity_id = ${id} ORDER BY year DESC NULLS LAST, name`;
+
+/** Latest results between two teams of the current top 50, which is what most visitors recognise. */
+export const notableResults = (limit = 10) => sql<MatchRow[]>`${MATCH}
+  WHERE m.status = 'finished' AND m.winner IS NOT NULL AND (SELECT count(DISTINCT r.team_id) FROM ranking_entry r WHERE r.region = 'global' AND r.position <= 50
+    AND r.as_of = (SELECT max(as_of) FROM ranking_entry WHERE region = 'global') AND r.team_id IN (m.team_a, m.team_b)) = 2
+  ORDER BY m.played_on DESC, m.id DESC LIMIT ${limit}`;
 
 /** Latest finished and scheduled matches of followed teams and players, for the opt-in alerts. */
 export async function updates(teamSlugs: string[], playerSlugs: string[]) {

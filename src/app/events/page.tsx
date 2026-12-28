@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { sql } from "../../lib/db.ts";
 import { like, page, str, type Search } from "../../lib/params.ts";
-import { Day, Empty, Pager, Panel, Source, Table } from "../components/ui.tsx";
+import { DateTile, Day, Empty, PageHead, Pager, Panel, Source } from "../components/ui.tsx";
 
 import { activeParams, Filters } from "../components/Filters.tsx";
 export const metadata = { title: "Events" };
@@ -17,14 +17,20 @@ export default async function Events({ searchParams }: { searchParams: Search })
     ${winner ? sql`AND winner ILIKE ${like(winner)}` : sql``} ORDER BY starts_on DESC NULLS LAST, id LIMIT 50 OFFSET ${(pg - 1) * 50}`;
   return (
     <>
-      <h1>Tournaments</h1>
-      <Filters path="/events" active={Object.keys(params).length > 0} fields={[
+      <PageHead eyebrow="Competitions" title="Tournaments" lead="Championships and their winners. Majors, the biggest events in the game, are marked."><Link className="button" href="/history">Major champions</Link></PageHead>
+      <Filters path="/events" active={Object.keys(params).length > 0} applied={params} fields={[
         { name: "q", label: "Name", value: q },
         { name: "year", label: "Year", value: year, options: [["", "All"], ...years.map((r) => String(r.y))] },
         { name: "winner", label: "Winner", value: winner },
       ]} />
       <Panel title="Newest first">
-        {rows.length ? <Table head={["Start", "Event", "Location", "Winner"]}>{rows.map((e) => <tr key={e.slug}><td><Day d={e.starts_on} /></td><td><Link href={`/events/${e.slug}`}>{e.name}</Link></td><td>{e.location ?? "—"}</td><td>{e.winner ?? "—"}</td></tr>)}</Table> : <Empty>No event matches.</Empty>}
+        {rows.length ? <ul className="list">{rows.map((e) => (
+          <li key={e.slug}>
+            {e.starts_on ? <DateTile d={e.starts_on} /> : <span className="tile"><b>?</b></span>}
+            <div><Link href={`/events/${e.slug}`}><strong>{e.name}</strong></Link>{/\bmajor\b/i.test(e.name) && <> <span className="medal gold">Major</span></>}<small>{e.starts_on ? <Day d={e.starts_on} inline /> : "Date unknown"}{e.location && ` · ${e.location}`}</small></div>
+            {e.winner && <div className="push"><small>Winner</small><strong>{e.winner}</strong></div>}
+          </li>
+        ))}</ul> : <Empty>No event matches.</Empty>}
         <Pager page={pg} count={rows.length} params={params} />
       </Panel>
       <Source>From Wikidata, which covers only part of all tournaments. Brackets, stages and participants are not available yet.</Source>

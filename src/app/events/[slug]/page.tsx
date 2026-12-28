@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { sql } from "../../../lib/db.ts";
 import { About } from "../../components/About.tsx";
 import { FollowButton } from "../../components/Client.tsx";
-import { Day, Empty, MatchList, PageHead, Panel, Source, TeamLink } from "../../components/ui.tsx";
+import { Day, Empty, MatchList, Panel, Profile, Source, TeamLink } from "../../components/ui.tsx";
 
 export default async function Event({ params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug.replaceAll("\0", "");
@@ -19,22 +19,21 @@ export default async function Event({ params }: { params: Promise<{ slug: string
   const taking = new Map(games.flatMap((g) => [[g.a_slug, g.a_name], [g.b_slug, g.b_name]]).filter(([s]) => s) as [string, string][]);
   return (
     <>
-      <PageHead title={e.name} lead={<>
+      <Profile eyebrow={/\bmajor\b/i.test(e.name) ? "Tournament · Major" : "Tournament"} title={e.name} subtitle={e.winner && <>Winner: <strong>{e.winner}</strong></>} facts={<>
         {e.starts_on ? <span>Starts <Day d={e.starts_on} inline /></span> : <span>Date unknown</span>}
         {e.ends_on && <span>Ends <Day d={e.ends_on} inline /></span>}
         {e.location && <span>{e.location}</span>}
-        {e.winner && <span>Winner: <strong>{e.winner}</strong></span>}
         {e.website && <a href={e.website} rel="noopener noreferrer">Official website ↗</a>}
       </>}>
         <FollowButton kind="event" slug={e.slug} name={e.name} />
-      </PageHead>
+      </Profile>
       <About type="event" id={e.id} />
       {games.length ? (
         <>
           <Panel title="Teams in recorded matches"><ul className="chips">{[...taking].map(([s, name]) => <li key={s}><TeamLink slug={s} name={name} /></li>)}</ul></Panel>
           <Panel title="Matches"><MatchList rows={games} /></Panel>
         </>
-      ) : <Panel title="Participants, matches and bracket"><Empty>Unavailable: the connected sources do not link matches to this tournament.</Empty></Panel>}
+      ) : <p className="source">Participants, matches and bracket are not linked to this tournament by the connected sources.</p>}
       <Elsewhere kind="event" query={e.name} />
       <Source>{e.source && <a href={e.source} rel="noopener noreferrer">Source: Wikidata ↗</a>}</Source>
     </>

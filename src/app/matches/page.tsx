@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { matches, teamBySlug } from "../../lib/queries.ts";
 import { Picker } from "../components/Picker.tsx";
 import { date, page, str, type Search } from "../../lib/params.ts";
 import { slugify } from "../../lib/text.ts";
 import { SavedFilters } from "../components/Client.tsx";
-import { Empty, MatchList, Pager, Panel, Source } from "../components/ui.tsx";
+import { PageHead, Empty, MatchList, Pager, Panel, Source } from "../components/ui.tsx";
 
 import { activeParams, Filters } from "../components/Filters.tsx";
 export const metadata = { title: "Matches" };
@@ -16,8 +17,8 @@ export default async function Matches({ searchParams }: { searchParams: Search }
   const params = activeParams({ team, from: from ?? "", to: to ?? "", lan: lan ? "1" : "", event });
   return (
     <>
-      <h1>Match history</h1>
-      <Filters path="/matches" active={Object.keys(params).length > 0} fields={[
+      <PageHead eyebrow="Matches" title="Match history" lead="Every recorded result. Save a filter to come back to it."><Link className="button" href="/upcoming">Upcoming matches</Link></PageHead>
+      <Filters path="/matches" active={Object.keys(params).length > 0} applied={params} fields={[
         { name: "event", label: "Tournament (recent only)", value: event },
         { name: "from", label: "From", value: from ?? "", type: "date" },
         { name: "to", label: "To", value: to ?? "", type: "date" },

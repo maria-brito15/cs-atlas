@@ -32,7 +32,7 @@ export function FollowButton({ kind, slug, name }: Followed) {
 
 export function Following() {
   const [list] = useFollowed();
-  if (!list.length) return <p className="empty">Follow a team, player or event from its page and it appears here (stored in this browser only).</p>;
+  if (!list.length) return <><p className="empty">Press Follow on any team, player or tournament and it appears here, with its next match. Your list is stored in this browser only.</p><p className="actions"><Link className="button" href="/teams">Browse teams</Link><Link className="button" href="/players">Browse players</Link></p></>;
   return <ul className="chips">{list.map((f) => <li key={`${kindOf(f)}-${f.slug}`}><Link href={`/${kindOf(f)}s/${encodeURIComponent(f.slug)}`}>{f.name}</Link></li>)}</ul>;
 }
 
@@ -107,8 +107,8 @@ export function Dashboard({ panels }: { panels: { id: string; title: string; nod
   };
   return (
     <>
-      <p className="customize"><button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? "✓ Done" : "✎ Customize home"}</button>
-        {editing && <button type="button" onClick={() => save([])}>Reset to default</button>}</p>
+      <div className="customize"><h2>Your dashboard</h2><button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? "✓ Done" : "✎ Customize home"}</button>
+        {editing && <button type="button" onClick={() => save([])}>Reset to default</button>}</div>
       {editing && (
         <section className="panel">
           <h2><span>Add to your home</span></h2>
@@ -150,7 +150,7 @@ export function MyNext() {
     if (!qs) return setFound([]);
     fetch(`/api/feed?${qs}`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setFound).catch(() => {});
   }, [qs]);
-  if (!qs) return <p className="empty">Follow a team or player to see their next match here.</p>;
+  if (!qs) return null;
   if (!found) return <p className="empty">Loading…</p>;
   return <ul className="list">{found.map((p) => { const next = [...p.items].reverse().find((i) => i.type === "next"); return <li key={p.slug}><div><Link href={`/${p.kind}s/${p.slug}`}>{p.name}</Link><small>{next ? <><Link href={next.href}>{next.text}</Link> · {next.date}</> : "No match announced"}</small></div></li>; })}</ul>;
 }

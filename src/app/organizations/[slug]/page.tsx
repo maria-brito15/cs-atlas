@@ -4,7 +4,7 @@ import { sql } from "../../../lib/db.ts";
 import { awards } from "../../../lib/queries.ts";
 import { About } from "../../components/About.tsx";
 import { approxDate } from "../../../lib/text.ts";
-import { Awards, Day, Empty, Flag, PageHead, Panel, Source, Table, TeamLink, pct } from "../../components/ui.tsx";
+import { Awards, Day, Empty, Flag, Panel, Profile, Source, Table, TeamLink, pct } from "../../components/ui.tsx";
 
 export default async function Organization({ params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug.replaceAll("\0", "");
@@ -17,7 +17,7 @@ export default async function Organization({ params }: { params: Promise<{ slug:
   ]);
   return (
     <>
-      <PageHead title={o.name} badgeName={o.name} lead={<>
+      <Profile eyebrow="Organization" title={o.name} badgeName={o.name} facts={<>
         {o.country && <Flag country={o.country} />}
         {o.founded && <span>Founded {approxDate(o.founded)}</span>}
         {o.dissolved && <span>Dissolved {approxDate(o.dissolved)}</span>}

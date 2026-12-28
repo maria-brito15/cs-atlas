@@ -8,7 +8,8 @@ import { sql } from "../../../lib/db.ts";
 import { matches, moves, record, teamBySlug, teamRankHistory, teamRoster } from "../../../lib/queries.ts";
 import { approxDate } from "../../../lib/text.ts";
 import { page, type Search } from "../../../lib/params.ts";
-import { Day, Empty, Flag, MOVES_NOTE, MatchList, Moves, PageHead, Pager, Panel, Source, Stat, Table, Badge, TeamLink, pct } from "../../components/ui.tsx";
+import { Day, Empty, Flag, Form, More, MOVES_NOTE, MatchList, Moves, Pager, Panel, Profile, Source, Stat, Table, TeamLink, pct } from "../../components/ui.tsx";
+import { PlayerCard, type CardPlayer } from "../../components/PlayerCard.tsx";
 import { RankChart } from "../../components/RankChart.tsx";
 import { Timeline } from "../../components/Timeline.tsx";
 import { profile } from "../../../lib/timeline.ts";
@@ -47,51 +48,47 @@ export default async function Team({ params, searchParams }: Props) {
   const recent = roster.filter((p) => p.last_seen === latest.d);
   const past = roster.filter((p) => p.last_seen !== latest.d);
   const rows = (list: readonly (typeof roster)[number][]) => <Table head={["Player", "First seen", "Last seen", "Matches"]}>{list.map((p) => <tr key={p.slug}><td><Link href={`/players/${p.slug}`}>{p.nickname}</Link></td><td><Day d={p.first_seen} /></td><td><Day d={p.last_seen} /></td><td>{p.played}</td></tr>)}</Table>;
+  const timeline = (await profile("team", team.slug))?.items ?? [];
+  const rank = now && now.as_of === published ? now : null;
   return (
     <>
-      <PageHead title={team.name} badgeName={team.name} lead={<>
+      <Profile eyebrow={rank ? `Team · #${rank.position} in the world` : "Team"} title={team.name} badgeName={team.name} facts={<>
         {team.country && <Flag country={team.country} />}
         {team.founded && <span>Founded {approxDate(team.founded)}</span>}
         {team.dissolved && <span>Dissolved {approxDate(team.dissolved)}</span>}
+        {latest.d && <span>Last match <Day d={latest.d} inline /></span>}
         {team.website && <a href={team.website} rel="noopener noreferrer">Official site ↗</a>}
         {org && <span>Organization: <Link href={`/organizations/${org.slug}`}>{org.name}</Link> ({team.org_link === "same-name" ? "matched by name" : "matched by squad naming"})</span>}
       </>}>
         <FollowButton kind="team" slug={team.slug} name={team.name} />
         <Link className="button" href={`/compare?type=team&a=${team.slug}`}>Compare</Link>
-      </PageHead>
+      </Profile>
       <dl className="stats">
-        <Stat label="Matches" value={rec.played} /><Stat label="Won" value={rec.won} /><Stat label="Win rate" value={pct(rec.won, rec.played)} />
-        <Stat label="LAN wins" value={rec.lan_won} />
-        <Stat label="World rank" value={now && now.as_of === published ? `#${now.position}` : "—"} hint={now && now.as_of === published ? `${now.points} points` : "not in the latest ranking"} />
-        <Stat label={`Prize entries (${prizes[0].n})`} value={prizes[0].n ? `$${Math.round(prizes[0].total).toLocaleString("en-US")}` : "—"} />
+        <Stat label="World rank" value={rank ? `#${rank.position}` : "—"} hint={rank ? `${rank.points} points, Valve` : "not in the latest ranking"} />
+        <Stat label="Win rate" value={pct(rec.won, rec.played)} hint={`${rec.won} of ${rec.played} recorded matches`} />
+        <Stat label="LAN wins" value={rec.lan_won} hint="played in person" />
+        <Stat label="Titles listed" value={titles.length} hint="Majors and Esports World Cup" />
+        <Stat label="Prize money" value={prizes[0].n ? `$${Math.round(prizes[0].total).toLocaleString("en-US")}` : "—"} hint={`${prizes[0].n} entries in Valve's data`} />
       </dl>
-      <SectionNav items={[["roster", "Roster"], ["achievements", "Achievements"], ["performance", "Performance"], ["matches", "Matches"], ["more", "About and links"]]} />
+      <SectionNav items={[["roster", "Roster"], ["achievements", "Achievements"], ["performance", "Performance"], ["ranking", "Ranking"], ["matches", "Matches"], ["more", "About and links"]]} />
 
-      <div id="roster">
-        {lineup.length > 0 && (
-          <ul className="roster" aria-label="Lineup in the latest recorded match">
-            {lineup.map((p) => (
-              <li key={p.slug}><Link href={`/players/${p.slug}`}>
-                <Badge name={p.nickname} person photo={p.photo_url} size="lg" />
-                <b>{p.nickname}</b>
-                <small>{[p.real_name, p.country, p.birth_date && !p.birth_date.endsWith("-01-01") && `${Math.floor((Date.parse(today()) - Date.parse(p.birth_date)) / 31_557_600_000)} years`].filter(Boolean).join(" · ")}</small>
-              </Link></li>
-            ))}
+      <section id="roster" aria-labelledby="roster-title">
+        <div className="sectionhead"><div><h2 id="roster-title">Latest recorded lineup</h2>{latest.d && <p>As seen in the match of <Day d={latest.d} inline />. It may not be the roster today.</p>}</div></div>
+        {lineup.length > 0 ? (
+          <ul className="roster">
+            {lineup.map((p) => {
+              const r = roster.find((x) => x.slug === p.slug);
+              return <li key={p.slug}><PlayerCard p={{ ...p, played: 0, won: 0, team: null } as CardPlayer} note="" figure={r ? <><span><strong>{r.played}</strong> matches</span><span>since {r.first_seen.slice(0, 4)}</span></> : null} /></li>;
+            })}
           </ul>
-        )}
-        {form.length > 0 && (
-          <Panel title="Recent form · oldest to newest">
-            <div className="form">{form.map((g) => { const win = g.winner === team.id; const other = g.team_a === team.id ? g.b_name : g.a_name; return <Link key={g.id} href={`/matches/${g.id}`} className={win ? "w" : "l"} title={`${win ? "Won" : "Lost"} vs ${other}, ${g.played_on}`} aria-label={`${win ? "Won" : "Lost"} vs ${other}`}>{win ? "W" : "L"}</Link>; })}</div>
-            <p className="source">Last match <Day d={latest.d} inline /></p>
-          </Panel>
-        )}
-        <div className="grid">
-          <Panel title="Lineup in latest recorded match">{recent.length ? rows(recent) : <Empty>No lineup recorded.</Empty>}</Panel>
-          <Panel title="Other players recorded">{past.length ? rows(past) : <Empty>None recorded.</Empty>}</Panel>
-        </div>
-        <Panel title="Roster moves"><Moves rows={transfers} /><Source>{MOVES_NOTE}</Source></Panel>
-        {former.length > 0 && <Panel title="Earlier listed as (same lineup)"><ul className="chips">{former.map((f) => <li key={f.slug}><TeamLink slug={f.slug} name={f.name} /></li>)}</ul></Panel>}
-      </div>
+        ) : <Empty>No lineup recorded.</Empty>}
+      </section>
+      {form.length > 0 && (
+        <Panel title="Recent form">
+          <Form games={form} team={() => team.id} />
+          <p className="source">Last {form.length} recorded matches, oldest to newest.</p>
+        </Panel>
+      )}
 
       <div className="grid" id="achievements">
         <Panel title="Titles in the champion lists">
@@ -108,14 +105,21 @@ export default async function Team({ params, searchParams }: Props) {
           <p className="source"><span className="unofficial">Unofficial</span> Round scores from Wikipedia; other events have none.</p>
         </Panel>
       )}
-      <Panel title="World ranking history">{history.length ? <RankChart points={history} /> : <Empty>Never listed in the imported global rankings.</Empty>}</Panel>
+      <Panel title="World ranking history" id="ranking">{history.length ? <RankChart points={history} /> : <Empty>Never listed in the imported global rankings.</Empty>}</Panel>
 
       <Panel title="Matches" id="matches"><MatchList rows={games} /><Pager page={pg} count={games.length} params={{ range: period }} /></Panel>
+
+      <More title="Roster history and moves">
+        <h3>Players in the latest match</h3>{recent.length ? rows(recent) : <Empty>No lineup recorded.</Empty>}
+        <h3>Other players recorded</h3>{past.length ? rows(past) : <Empty>None recorded.</Empty>}
+        <h3>Observed moves</h3><Moves rows={transfers} /><Source>{MOVES_NOTE}</Source>
+        {former.length > 0 && <><h3>Earlier listed as (same lineup)</h3><ul className="chips">{former.map((f) => <li key={f.slug}><TeamLink slug={f.slug} name={f.name} /></li>)}</ul></>}
+      </More>
+      <More title="Timeline"><Timeline items={timeline} limit={20} /></More>
 
       <div id="more">
         <About type="team" id={team.id} written={teamSummary({ name: team.name, played: rec.played, won: rec.won, lanWon: rec.lan_won, rank: now && now.as_of === published ? now.position : null, lineup: recent.map((p) => p.nickname) })} />
         {org && !ownArticle && <About type="organization" id={team.organization_id} />}
-        <Panel title="Timeline"><Timeline items={(await profile("team", team.slug))?.items ?? []} limit={20} /></Panel>
         <Elsewhere kind="team" query={team.name} />
       </div>
       <Source>Records cover only matches that entered Valve's ranking data (from February 2024), not the team's whole career. {links.map((l) => <a key={l.url} href={l.url} rel="noopener noreferrer">Wikidata ({l.confidence === "name-only" ? "matched by name only" : l.confidence}) ↗ </a>)}</Source>

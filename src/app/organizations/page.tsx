@@ -2,7 +2,7 @@ import Link from "next/link";
 import { countries } from "../../lib/queries.ts";
 import { sql } from "../../lib/db.ts";
 import { like, page, str, type Search } from "../../lib/params.ts";
-import { Empty, Flag, Pager, Panel, Source, Table } from "../components/ui.tsx";
+import { PageHead, Empty, Flag, Pager, Panel, Source, Table } from "../components/ui.tsx";
 
 import { activeParams, Filters } from "../components/Filters.tsx";
 export const metadata = { title: "Organizations" };
@@ -17,8 +17,8 @@ export default async function Organizations({ searchParams }: { searchParams: Se
     WHERE true ${q ? sql`AND o.name ILIKE ${like(q)}` : sql``} ${country ? sql`AND o.country = ${country}` : sql``} GROUP BY o.id ${squads === "1" ? sql`HAVING count(t.id) > 0` : sql``} ORDER BY count(t.id) DESC, o.name, o.id LIMIT 50 OFFSET ${(pg - 1) * 50}`;
   return (
     <>
-      <h1>Organizations</h1>
-      <Filters path="/organizations" active={Object.keys(params).length > 0} fields={[
+      <PageHead eyebrow="Directory" title="Organizations" lead="The clubs behind the squads." />
+      <Filters path="/organizations" active={Object.keys(params).length > 0} applied={params} fields={[
         { name: "q", label: "Name", value: q },
         { name: "country", label: "Country", value: country, options: [["", "All"], ...nations] },
         { name: "squads", label: "Show", value: squads, options: [["", "All"], ["1", "With squads here"]] },

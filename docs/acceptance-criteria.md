@@ -306,3 +306,33 @@ Unchanged: routes, queries, APIs, data, themes and every existing feature.
 | AC-2101 | PASS | contrast test, width sweep at 320 to 1920 px, screenshots dark and light |
 | AC-2102 | PASS | e2e and screenshot |
 | AC-2103 | PASS | screenshots of the schedule and a player profile |
+
+# Iteration 23: experience overhaul (requested)
+
+Behaviour kept: every route URL and query parameter, following and alerts, home customisation, themes, data sources, source and limitation notes, and AC-1802/AC-1803. No data is invented.
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-2301 | Primary destinations are direct links, secondary ones are grouped and also listed under the current section; on narrow screens one menu reaches every route; all work by keyboard | scripted browser + screenshots |
+| AC-2302 | The home page never features a match with two unknown teams unless it is live or a big event; without a suitable match it shows the latest result between ranked teams | screenshot |
+| AC-2303 | The home page lists the top teams once, with one-press follow and the ranking date | e2e + screenshot |
+| AC-2304 | Player and team directories show portrait or logo, country, team or lineup, and win rate with its number of matches; applied filters are visible and removable one by one | screenshot + script |
+| AC-2305 | Profiles open with identity and headline figures, each with its basis; old team links are labelled "last played for" | screenshot |
+| AC-2306 | Match pages lead with the matchup and have no panel that only announces missing data | screenshot |
+| AC-2307 | Rankings show the top 50 by default with a way to see everyone; compare shows both sides next to each other | screenshot |
+| AC-2308 | No sideways scroll at 320, 390, 768, 1280 and 1920 px; no browser console errors | script |
+| AC-2309 | Type check, existing tests and production build pass | commands |
+
+## Results for iteration 23
+
+| ID | Status | Evidence |
+|----|--------|----------|
+| AC-2301 | PASS | scripted Chrome: More opens, Escape closes and returns focus; the mobile menu has 21 links, navigates and closes |
+| AC-2302 | PASS | real data had only unknown-team small matches, and the latest ranked result showed instead |
+| AC-2303 | PASS | e2e and screenshot; follow adds the team to the feed |
+| AC-2304 | PASS | screenshots; removing a filter chip keeps the other filter |
+| AC-2305 | PASS | player and team screenshots |
+| AC-2306 | PASS | finished match screenshot; an upcoming match with two known teams did not exist to check |
+| AC-2307 | PASS | screenshots of rankings and compare |
+| AC-2308 | PASS | 33 routes at five widths, no sideways scroll or console error |
+| AC-2309 | PASS | type check, 44 unit and integration tests, 28 end-to-end (admin test needs ADMIN_TOKEN in the shell; rate-limit test needs the default limit), build; no lint script |

@@ -82,8 +82,8 @@ export const lineupCards = (team: number, lastSeen: string) => sql<{ slug: strin
   WHERE mp.team_id = ${team} AND m.played_on = ${lastSeen} ORDER BY p.nickname`;
 
 /** Best win rate over the last 180 days among players with at least 20 recorded matches. */
-export const playerLeaders = () => sql<{ slug: string; nickname: string; country: string | null; photo_url: string | null; played: number; won: number }[]>`
-  SELECT p.slug, p.nickname, p.country, p.photo_url, count(*)::int played, count(*) FILTER (WHERE m.winner = mp.team_id)::int won
+export const playerLeaders = () => sql<{ slug: string; nickname: string; country: string | null; photo_url: string | null; team: string; played: number; won: number }[]>`
+  SELECT p.slug, p.nickname, p.country, p.photo_url, (SELECT name FROM team WHERE id = p.last_team) team, count(*)::int played, count(*) FILTER (WHERE m.winner = mp.team_id)::int won
   FROM match_player mp JOIN match m ON m.id = mp.match_id JOIN player p ON p.id = mp.player_id
   WHERE m.status = 'finished' AND m.played_on >= current_date - 180 AND NOT p.uncertain
     AND p.last_team IN (SELECT team_id FROM ranking_entry WHERE region = 'global' AND position <= 30 AND as_of = (SELECT max(as_of) FROM ranking_entry WHERE region = 'global'))

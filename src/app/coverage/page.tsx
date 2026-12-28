@@ -1,6 +1,6 @@
 import { sql } from "../../lib/db.ts";
 import { catalog, missingEnv } from "../../ingest/catalog.ts";
-import { Day, Panel, Source, Table } from "../components/ui.tsx";
+import { PageHead, Day, Panel, Source, Table } from "../components/ui.tsx";
 
 export const metadata = { title: "Coverage" };
 
@@ -30,7 +30,7 @@ export default async function Coverage() {
   };
   return (
     <>
-      <h1>Data coverage and providers</h1>
+      <PageHead eyebrow="Transparency" title="Data coverage and providers" lead="What is counted, where it comes from and what is missing." />
       <Panel title="Datasets (counted now)">
         <Table head={["Dataset", "Records", "From", "To"]}>{datasets.map((d) => <tr key={d.name}><td>{d.name}</td><td>{d.n.toLocaleString("en-US")}</td><td><Day d={d.a} /></td><td><Day d={d.b} /></td></tr>)}</Table>
       </Panel>

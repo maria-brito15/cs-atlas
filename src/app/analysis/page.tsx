@@ -14,7 +14,7 @@ export default async function Analysis({ searchParams }: { searchParams: Search 
   const rows = all.map((t, i) => ({ ...(t as { slug: string; name: string; rating: number; games: number; valve: number | null; last_played: string }), place: i + 1 })).filter((t) => !team || t.name.toLowerCase().includes(team.toLowerCase()));
   return (
     <>
-      <PageHead title="CS Atlas analysis" lead={<span>Our own calculation. Not an official ranking.</span>} />
+      <PageHead eyebrow="Analyse" title="CS Atlas analysis" lead={<span>Our own calculation. Not an official ranking.</span>} />
       {r && (
         <>
           <dl className="stats">

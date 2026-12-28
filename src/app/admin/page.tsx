@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { sql } from "../../lib/db.ts";
 import { basicAuthOk } from "../../lib/auth.ts";
-import { Empty, Panel, Table } from "../components/ui.tsx";
+import { PageHead, Empty, Panel, Table } from "../components/ui.tsx";
 
 export const metadata = { title: "Admin", robots: { index: false } };
 
@@ -20,7 +20,7 @@ export default async function Admin() {
   ]);
   return (
     <>
-      <h1>Admin (read only)</h1>
+      <PageHead title="Admin (read only)" />
       <Panel title="Feedback received">{messages.length ? <Table head={["When", "About", "Message", "Contact"]}>{messages.map((m, i) => <tr key={i}><td>{m.sent_at.toISOString().slice(0, 16).replace("T", " ")}</td><td>{m.kind}</td><td style={{ whiteSpace: "pre-wrap" }}>{m.message}</td><td>{m.contact ?? "—"}</td></tr>)}</Table> : <Empty>No message yet.</Empty>}</Panel>
       <Panel title="Sync runs"><Table head={["Source", "Started", "Seconds", "Status", "Result"]}>{runs.map((r, i) => <tr key={i}><td>{r.source}</td><td>{r.started_at.toISOString().slice(0, 19).replace("T", " ")}</td><td>{r.finished_at ? Math.round((r.finished_at - r.started_at) / 1000) : "—"}</td><td>{r.status}</td><td>{r.error ?? JSON.stringify(r.stats)}</td></tr>)}</Table></Panel>
       <Panel title="Possible duplicates"><p>{dup.groups} groups share date, teams and winner. Some are real rematches.</p></Panel>

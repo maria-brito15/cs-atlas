@@ -4,7 +4,8 @@ import { page, str, type Search } from "../../lib/params.ts";
 import { slugify } from "../../lib/text.ts";
 import { today } from "../../lib/dates.ts";
 import { Picker } from "../components/Picker.tsx";
-import { Day, Empty, Flag, Pager, Panel, Table, TeamLink } from "../components/ui.tsx";
+import { Day, PageHead, Pager, Panel, Table } from "../components/ui.tsx";
+import { PlayerCard, type CardPlayer } from "../components/PlayerCard.tsx";
 
 import { playerLeaders } from "../../lib/insights.ts";
 import { Badge, pct, Source } from "../components/ui.tsx";
@@ -19,27 +20,38 @@ export default async function Players({ searchParams }: { searchParams: Search }
   const since = active ? today(new Date(Date.now() - Number(active) * 86_400_000)) : null;
   const [rows, nations, leaders] = await Promise.all([team && !found ? [] : players(q, pg, { country, team: found?.id, since, sort }), countries("player"), playerLeaders()]);
   const params = activeParams({ q, country, team, active, sort });
+  const filtered = Object.keys(params).length > 0;
   return (
     <>
-      <h1>Players</h1>
-      <Filters path="/players" active={Object.keys(params).length > 0} fields={[
+      <PageHead eyebrow="Directory" title="Players" lead="Every player seen in a recorded lineup. Win rates are the results of the matches they played, not an individual rating." />
+      <Filters path="/players" active={filtered} applied={params} fields={[
         { name: "q", label: "Nickname or name", value: q },
         { name: "country", label: "Country", value: country, options: [["", "All"], ...nations] },
         { name: "active", label: "Played in", value: active, options: [["", "Any time"], ["90", "Last 90 days"], ["365", "Last year"]] },
-        { name: "sort", label: "Order by", value: sort, options: [["", "Most recent"], ["name", "Nickname"]] },
+        { name: "sort", label: "Order by", value: sort, options: [["", "Team world rank"], ["recent", "Most recent match"], ["name", "Nickname"]] },
       ]}>
         <Picker key={team} name="team" label="Team" type="team" initial={found?.slug ?? ""} initialText={found?.name ?? team} />
       </Filters>
-      {!Object.keys(params).length && pg === 1 && leaders.length > 0 && (
+      {!filtered && pg === 1 && leaders.length > 0 && (
         <Panel title="Win rate leaders, last 180 days">
-          <ol className="leaders">{leaders.map((l, i) => <li key={l.slug}><Link href={`/players/${l.slug}`}><span className="rank">{i + 1}</span><Badge name={l.nickname} person photo={l.photo_url} /><b>{l.nickname}</b><span>{pct(l.won, l.played)}</span><small>{l.won} of {l.played}</small></Link></li>)}</ol>
-          <Source>Players of today's top 30 teams with at least 20 recorded matches. A team result, not an individual rating.</Source>
+          <Table head={["#", "Player", "Win rate", "Matches won"]}>{leaders.slice(0, 5).map((l, i) => <tr key={l.slug}><td className="rank">{i + 1}</td><td><Link className="team" href={`/players/${l.slug}`}><Badge name={l.nickname} person photo={l.photo_url} /><span>{l.nickname}</span></Link></td><td>{pct(l.won, l.played)}</td><td>{l.won} of {l.played}</td></tr>)}</Table>
+          <Source>Players of today&apos;s top 30 teams with at least 20 recorded matches. A team result, not an individual rating.</Source>
         </Panel>
       )}
-      <Panel title="Results">
-        {rows.length ? <Table head={["Player", "Name", "Country", "Last recorded team", "Last match"]}>{rows.map((p) => <tr key={p.slug}><td><Link href={`/players/${p.slug}`}>{p.nickname}</Link>{p.uncertain && <abbr title="This nickname may belong to more than one person"> ?</abbr>}</td><td>{p.real_name ?? "—"}</td><td><Flag country={p.country} /></td><td>{p.team ? <TeamLink slug={p.team_slug} name={p.team} /> : "—"}</td><td><Day d={p.last_seen} /></td></tr>)}</Table> : <Empty>No player matches.</Empty>}
-        <Pager page={pg} count={rows.length} params={params} />
-      </Panel>
+      {rows.length ? (
+        <>
+          <p className="count" role="status">Showing {(pg - 1) * 50 + 1}–{(pg - 1) * 50 + rows.length}{sort === "name" ? ", by nickname" : sort === "recent" ? ", most recently seen first" : ", players of the best ranked teams first"}</p>
+          <ul className="people">{rows.map((p) => (
+            <li key={p.slug}>
+              <PlayerCard p={p as unknown as CardPlayer} note="matches">
+                <span>{p.last_seen ? <>Last match <Day d={p.last_seen} inline /></> : "No recorded match"}</span>
+              </PlayerCard>
+            </li>
+          ))}</ul>
+        </>
+      ) : <div className="state"><p>No player matches these filters.</p><Link className="button" href="/players">Show all players</Link></div>}
+      <Pager page={pg} count={rows.length} params={params} />
+      <Source>The team shown is the last one seen in a match lineup, which may not be the player&apos;s team today.</Source>
     </>
   );
 }

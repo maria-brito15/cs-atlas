@@ -34,10 +34,12 @@ export function DateTile({ d }: { d: string }) {
 // one lookup per request, shared by every badge on the page
 const logos = cache(async () => new Map((await sql`SELECT name, logo_url FROM team WHERE logo_url IS NOT NULL`).map((r) => [r.name as string, r.logo_url as string])));
 
-export async function Badge({ name, size, person, photo }: { name: string; size?: "lg"; person?: boolean; photo?: string | null }) {
-  // the full photos are ~220 KB each; the CDN's thumbnail is enough at these sizes
-  const logo = person ? photo?.replace(/\/([^/]+)$/, "/thumb_$1") : (await logos()).get(name);
-  if (logo) return <img className={`badge ${person ? "photo" : "logo"}${size ? " lg" : ""}`} src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" />;
+// the full photos are ~220 KB each; the CDN's thumbnail is enough at small sizes
+export const thumb = (url: string) => url.replace(/\/([^/]+)$/, "/thumb_$1");
+
+export async function Badge({ name, size, person, photo, original }: { name: string; size?: "lg"; person?: boolean; photo?: string | null; original?: boolean }) {
+  const logo = person ? photo && (original ? photo : thumb(photo)) : (await logos()).get(name);
+  if (logo) return <img className={`badge ${person ? "photo" : "logo"}${size ? " lg" : ""}`} src={logo} alt="" loading={original ? "eager" : "lazy"} referrerPolicy="no-referrer" />;
   const b = badge(name);
   return <span className={size ? "badge lg" : "badge"} style={{ ["--hue" as string]: b.hue }} aria-hidden="true">{b.initials}</span>;
 }
@@ -57,14 +59,46 @@ export function Panel({ title, more, id, children }: { title: string; more?: str
   );
 }
 
-export function PageHead({ title, lead, badgeName, person, photo, children }: { title: string; lead?: ReactNode; badgeName?: string; person?: boolean; photo?: string | null; children?: ReactNode }) {
+export function PageHead({ title, eyebrow, lead, children }: { title: string; eyebrow?: string; lead?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="hero">
-      {badgeName && <Badge name={badgeName} size="lg" person={person} photo={photo} />}
-      <div><h1>{title}</h1>{lead && <p>{lead}</p>}</div>
+    <div className="pagehead">
+      <div>{eyebrow && <span className="eyebrow">{eyebrow}</span>}<h1>{title}</h1>{lead && <p>{lead}</p>}</div>
       {children && <div className="actions">{children}</div>}
     </div>
   );
+}
+
+/** Identity header of a player, team, organization or event: picture, name, facts and actions. */
+export function Profile({ title, eyebrow, badgeName, person, photo, subtitle, facts, children }: { title: string; eyebrow: string; badgeName?: string; person?: boolean; photo?: string | null; subtitle?: ReactNode; facts?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="profile">
+      {badgeName && <div className="avatar"><Badge name={badgeName} size="lg" person={person} photo={photo} original /></div>}
+      <div className="id">
+        <span className="eyebrow">{eyebrow}</span>
+        <h1>{title}</h1>
+        {subtitle && <p className="realname">{subtitle}</p>}
+        {facts && <div className="facts">{facts}</div>}
+        {children && <div className="actions">{children}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** The last results of one team, oldest first, each linking to its match. */
+export function Form({ games, team }: { games: MatchRow[]; team: (m: MatchRow) => number | null }) {
+  return (
+    <div className="form">{games.map((g) => {
+      const side = team(g);
+      const win = g.winner === side;
+      const label = `${win ? "Won" : "Lost"} vs ${(g.team_a === side ? g.b_name : g.a_name) ?? "TBD"}, ${g.played_on}`;
+      return <Link key={g.id} href={`/matches/${g.id}`} className={win ? "w" : "l"} title={label} aria-label={label}>{win ? "W" : "L"}</Link>;
+    })}</div>
+  );
+}
+
+/** A section that stays closed until asked for, so long supporting tables do not bury the page. */
+export function More({ title, children }: { title: string; children: ReactNode }) {
+  return <details className="more"><summary>{title}</summary><div>{children}</div></details>;
 }
 
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
@@ -74,7 +108,7 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
       isValidElement(cell) && cell.type === "td" ? cloneElement(cell as ReactElement<{ "data-label"?: string }>, { "data-label": head[i] || undefined }) : cell),
   }));
   return (
-    <div className="scroll">
+    <div className={head.length > 4 ? "scroll stacked" : "scroll"}>
       <table><thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{rows}</tbody></table>
     </div>
   );
@@ -115,6 +149,7 @@ export function MatchList({ rows, empty = "No matches recorded for this selectio
 }
 
 export function Pager({ page, count, params }: { page: number; count: number; params: Record<string, string> }) {
+  if (page === 1 && count < 50) return null;
   const href = (p: number) => `?${new URLSearchParams({ ...params, page: String(p) })}`;
   return (
     <nav className="pager" aria-label="Pagination">

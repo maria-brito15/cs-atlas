@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { sql } from "../../lib/db.ts";
 import { like, str, type Search } from "../../lib/params.ts";
-import { Empty, Panel } from "../components/ui.tsx";
+import { PageHead, Empty, Panel } from "../components/ui.tsx";
 
 export const metadata = { title: "Search" };
 
@@ -15,10 +15,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   ]);
   return (
     <>
-      <h1>Search</h1>
+      <PageHead title="Search" lead="Teams, players, organizations and events." />
       <form className="filters"><label>Query<input name="q" type="search" defaultValue={q} maxLength={80} /></label><button>Search</button></form>
       {q.length < 2 ? <Empty>Type at least two characters.</Empty> : (
-        <div className="grid">{groups.map(([title, rows]) => <Panel key={title} title={title}>{rows.length ? <ul>{rows.map((r) => <li key={r.href}><Link href={r.href}>{r.label}</Link></li>)}</ul> : <Empty>No results.</Empty>}</Panel>)}</div>
+        <div className="grid">{groups.map(([title, rows]) => <Panel key={title} title={title}>{rows.length ? <ul className="list">{rows.map((r) => <li key={r.href}><Link href={r.href}>{r.label}</Link></li>)}</ul> : <Empty>No results.</Empty>}</Panel>)}</div>
       )}
     </>
   );

@@ -23,9 +23,9 @@ export function Performance({ data, range }: { data: Awaited<ReturnType<typeof s
         <Panel title="Win rate by month">
           {data.months.length ? (
             <>
-              <ol className="columns" aria-hidden="true">{data.months.map((m) => <li key={m.month} title={`${m.month}: won ${m.won} of ${m.played}`}><span style={{ height: `${(m.won / m.played) * 100}%` }} /><small>{m.month.slice(5)}</small></li>)}</ol>
+              <ol className="columns" aria-hidden="true">{data.months.map((m) => <li key={m.month} title={`${m.month}: won ${m.won} of ${m.played}`}><b>{Math.round((m.won / m.played) * 100)}</b><span style={{ height: `${(m.won / m.played) * 85}%` }} /><small>{m.month.slice(5)}</small></li>)}</ol>
               <details><summary>Data table</summary><Table head={["Month", "Matches", "Win rate"]}>{data.months.map((m) => <tr key={m.month}><td>{m.month}</td><td>{m.played}</td><td>{pct(m.won, m.played)}</td></tr>)}</Table></details>
-              <Source>Months with recorded matches, oldest first. Full height is 100%.</Source>
+              <Source>Win rate in percent for each month with recorded matches, oldest first. The middle line is near 50%.</Source>
             </>
           ) : <Empty>No match in this period.</Empty>}
         </Panel>

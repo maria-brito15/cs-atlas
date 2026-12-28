@@ -3,7 +3,9 @@ import { headToHeadPlayers, matches, playerBySlug, record, teamBySlug } from "..
 import { str, type Search } from "../../lib/params.ts";
 import { Picker } from "../components/Picker.tsx";
 import { slugify } from "../../lib/text.ts";
-import { Empty, MatchList, Panel, pct, Source, Table } from "../components/ui.tsx";
+import { Badge, Empty, MatchList, PageHead, Panel, pct, Source } from "../components/ui.tsx";
+import { majorTitles } from "../../lib/insights.ts";
+import { sql } from "../../lib/db.ts";
 
 export const metadata = { title: "Compare" };
 
@@ -21,14 +23,43 @@ export default async function Compare({ searchParams }: { searchParams: Search }
     const name = (x: typeof a) => (type === "team" ? x.name : x.nickname) as string;
     const key = type === "team" ? "team" : "player";
     const [ra, rb] = await Promise.all([record({ [key]: a.id }), record({ [key]: b.id })]);
+    // [label, value used to size the bar, shown text, basis]
+    type Metric = [string, number, string, string];
+    const metrics = async (x: typeof a, r: typeof ra): Promise<Metric[]> => {
+      const base: Metric[] = [
+        ["Win rate", r.played ? r.won / r.played : 0, pct(r.won, r.played), `${r.won} of ${r.played}`],
+        ["Matches", r.played, String(r.played), "recorded"],
+        ["LAN wins", r.lan_won, String(r.lan_won), "in person"],
+      ];
+      if (type === "team") {
+        const [row] = await sql`SELECT min(position)::int position, max(points)::int points FROM ranking_entry WHERE team_id = ${x.id} AND region = 'global'
+          AND as_of = (SELECT max(as_of) FROM ranking_entry WHERE region = 'global')`;
+        return [...base, ["Ranking points", row.points ?? 0, row.points ? String(row.points) : "—", row.position ? `#${row.position} in the world` : "not ranked"]];
+      }
+      const titles = await majorTitles(x.id);
+      return [...base, ["Major titles", titles.length, String(titles.length), titles.map((t) => t.year).join(", ") || "none listed"]];
+    };
+    const [ma, mb] = await Promise.all([metrics(a, ra), metrics(b, rb)]);
+    const identity = (x: typeof a) => <Link className="contender" href={`/${key}s/${x.slug}`}><Badge name={name(x)} size="lg" person={type === "player"} photo={x.photo_url} /><b>{name(x)}</b>{x.country && <small>{x.country}</small>}</Link>;
     const overall = (
-      <Panel title="Overall record">
-        <Table head={["", name(a), name(b)]}>
-          <tr><th scope="row">Matches</th><td>{ra.played}</td><td>{rb.played}</td></tr>
-          <tr><th scope="row">Win rate</th><td>{pct(ra.won, ra.played)}</td><td>{pct(rb.won, rb.played)}</td></tr>
-          <tr><th scope="row">LAN wins</th><td>{ra.lan_won}</td><td>{rb.lan_won}</td></tr>
-        </Table>
-      </Panel>
+      <>
+        <section className="matchhero" aria-label="Compared">
+          <div className="board">{identity(a)}<div className="middle"><strong>VS</strong></div>{identity(b)}</div>
+        </section>
+        <Panel title="Side by side">
+          <ul className="vsrow">{ma.map(([label, va, ta, ha], i) => {
+            const [, vb, tb, hb] = mb[i];
+            const max = Math.max(va, vb) || 1;
+            return (
+              <li key={label}>
+                <span className={va > vb ? "val lead" : "val"}>{ta}<small>{ha}</small></span><span className="label">{label}</span><span className={vb > va ? "val lead" : "val"}>{tb}<small>{hb}</small></span>
+                <span className="vsbar" aria-hidden="true"><i><span style={{ width: `${(va / max) * 100}%` }} /></i><i><span style={{ width: `${(vb / max) * 100}%` }} /></i></span>
+              </li>
+            );
+          })}</ul>
+          <Source>All records, against any opponent.</Source>
+        </Panel>
+      </>
     );
     if (type === "team") {
       const games = await matches({ team: a.id, opponent: b.id, limit: 200 });
@@ -45,8 +76,8 @@ export default async function Compare({ searchParams }: { searchParams: Search }
   }
   return (
     <>
-      <h1>Compare</h1>
-      <ul className="chips">{(["team", "player"] as const).map((t) => <li key={t}><Link href={`/compare?type=${t}`} aria-current={type === t ? "true" : undefined}>{t === "team" ? "Teams" : "Players"}</Link></li>)}</ul>
+      <PageHead eyebrow="Analyse" title="Compare" lead="Two teams or two players, side by side, with their direct meetings." />
+      <nav className="tabs" aria-label="What to compare">{(["team", "player"] as const).map((t) => <Link key={t} href={`/compare?type=${t}`} aria-current={type === t ? "page" : undefined}>{t === "team" ? "Teams" : "Players"}</Link>)}</nav>
       <form className="filters">
         <input type="hidden" name="type" value={type} />
         {([["a", "First", qa, a], ["b", "Second", qb, b]] as const).map(([key, label, typed, found]) => (

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MatchCard } from "../../components/MatchCard.tsx";
 import { match, matches, upcomingDetailed } from "../../../lib/queries.ts";
-import { Day, Empty, MatchList, PageHead, Panel, Source, TeamLink } from "../../components/ui.tsx";
+import { Badge, Day, Empty, Form, MatchList, Panel, Source } from "../../components/ui.tsx";
 import { LocalTime } from "../../components/Client.tsx";
 
 export default async function Match({ params }: { params: Promise<{ id: string }> }) {
@@ -18,22 +18,35 @@ export default async function Match({ params }: { params: Promise<{ id: string }
   ]);
   const earlier = meetings.filter((x) => x.id !== m.id).slice(0, 10);
   const wins = (team: number) => earlier.filter((x) => x.winner === team).length;
+  const live = m.status === "running";
+  const upcomingNow = (m.status === "scheduled" || live) && m.starts_at;
+  const detail = upcomingNow ? (await upcomingDetailed({ id: m.id }))[0] : null;
+  const contender = (teamId: number | null, slug: string | null, name: string | null) => !name
+    ? <span className="contender"><span className="badge lg" aria-hidden="true">?</span><b>TBD</b></span>
+    : <Link className={m.winner && m.winner !== teamId ? "contender lost" : "contender"} href={`/teams/${slug}`}><Badge name={name} size="lg" /><b>{name}</b>{m.winner === teamId && <small>Winner</small>}</Link>;
+  const score = m.score_a != null && m.score_b != null ? `${m.score_a} : ${m.score_b}` : m.winner ? (m.winner === m.team_a ? "W – L" : "L – W") : "VS";
   return (
     <>
-      <PageHead title={`${m.a_name ?? "TBD"} vs ${m.b_name ?? "TBD"}`} lead={<>
-        <Day d={m.played_on} inline />
-        {m.starts_at && <LocalTime iso={m.starts_at.toISOString()} />}
-        <span>{m.status}</span>
-        {m.winner && <span>Winner: <strong>{m.winner === m.team_a ? m.a_name : m.b_name}</strong></span>}
-        {m.score_a != null && <span>Series {m.score_a}:{m.score_b}</span>}
-        {m.lan && <span>LAN</span>}
-        {m.event_name && <span>{m.event_name}</span>}
-      </>}>
-        {m.a_slug && <TeamLink slug={m.a_slug} name={m.a_name!} />}
-        {m.b_slug && <TeamLink slug={m.b_slug} name={m.b_name!} />}
-      </PageHead>
-      {m.stream_url && <p><a href={m.stream_url} rel="noopener noreferrer">Official broadcast ↗</a></p>}
-      {(m.status === "scheduled" || m.status === "running") && m.starts_at && <div className="cards">{(await upcomingDetailed({ id: m.id })).map((d) => <MatchCard key={d.id} m={d} />)}</div>}
+      <section className="matchhero">
+        <span className="eyebrow">{live ? "● Live now" : m.status === "finished" ? "Final result" : m.status}{m.lan && " · LAN"}</span>
+        <h1 className="vh">{m.a_name ?? "TBD"} vs {m.b_name ?? "TBD"}</h1>
+        <div className="board">
+          {contender(m.team_a, m.a_slug, m.a_name)}
+          <div className="middle"><strong>{score}</strong>{m.score_a != null && <small>maps</small>}</div>
+          {contender(m.team_b, m.b_slug, m.b_name)}
+        </div>
+        <p className="meta">
+          {m.event_name && <span>{m.event_name}</span>}
+          <Day d={m.played_on} inline />
+          {m.starts_at && <LocalTime iso={m.starts_at.toISOString()} timeOnly />}
+        </p>
+        <p className="actions">
+          {m.stream_url && <a className="button primary" href={m.stream_url} rel="noopener noreferrer">▶ Official broadcast ↗</a>}
+          {m.stage_id && <Link className="button" href={`/brackets/${m.stage_id}`}>Bracket and stage</Link>}
+          {sides.length === 2 && <Link className="button" href={`/compare?a=${m.a_slug}&b=${m.b_slug}`}>Compare teams</Link>}
+        </p>
+      </section>
+      {detail && <div className="cards"><MatchCard m={detail} bare /></div>}
       {m.map_scores && (
         <div className="panel"><h2><span>Map and round scores</span></h2>
           <p><span className="unofficial">Unofficial · may not be 100% correct</span></p>
@@ -48,34 +61,27 @@ export default async function Match({ params }: { params: Promise<{ id: string }
           <p className="source">Map names and round scores are not included in our data plan.</p>
         </div>
       )}
-      {m.stage_id && <p><Link className="button" href={`/brackets/${m.stage_id}`}>See the bracket and stage</Link></p>}
-      <div className="grid">
-        {sides.map(([teamId, name]) => {
-          const five = m.lineup.filter((p) => p.team_id === teamId);
-          return (
-            <Panel key={teamId} title={`${name} lineup`}>
-              {five.length ? <ul className="chips">{five.map((p) => <li key={p.slug}><Link href={`/players/${p.slug}`}>{p.nickname}</Link></li>)}</ul> : <Empty>Lineup not published for this team.</Empty>}
-            </Panel>
-          );
-        })}
-      </div>
+      {sides.length > 0 && (
+        <div className="grid">
+          {sides.map(([teamId, name], i) => {
+            const five = m.lineup.filter((p) => p.team_id === teamId);
+            const last = forms[i].filter((x) => x.id !== m.id).slice(0, 10).reverse();
+            return (
+              <Panel key={teamId} title={name}>
+                {five.length ? <ul className="lineup" aria-label={`${name} lineup`}>{five.map((p) => <li key={p.slug}><Link href={`/players/${p.slug}`}><Badge name={p.nickname} person photo={p.photo_url} size="lg" />{p.nickname}</Link></li>)}</ul> : <Empty>Lineup not published for this match.</Empty>}
+                <h3 className="dayhead">Latest results</h3>
+                {last.length ? <Form games={last} team={() => teamId} /> : <Empty>No recorded result.</Empty>}
+                <Source>Oldest to newest, as recorded today.</Source>
+              </Panel>
+            );
+          })}
+        </div>
+      )}
       {sides.length === 2 && (
         <Panel title={earlier.length ? `Recent meetings: ${m.a_name} ${wins(sides[0][0])} – ${wins(sides[1][0])} ${m.b_name}` : "Recent meetings"}>
           <MatchList rows={earlier} empty="No other meeting recorded between these two teams." />
         </Panel>
       )}
-      <div className="grid">
-        {sides.map(([team, name], i) => {
-          const last = forms[i].filter((x) => x.id !== m.id).slice(0, 10).reverse();
-          return (
-            <Panel key={team} title={`${name}: latest results`}>
-              {last.length ? <div className="form">{last.map((g) => { const win = g.winner === team; const other = g.team_a === team ? g.b_name : g.a_name; return <Link key={g.id} href={`/matches/${g.id}`} className={win ? "w" : "l"} title={`${win ? "Won" : "Lost"} vs ${other}, ${g.played_on}`} aria-label={`${win ? "Won" : "Lost"} vs ${other}`}>{win ? "W" : "L"}</Link>; })}</div> : <Empty>No recorded result.</Empty>}
-              <Source>Oldest to newest, as recorded today.</Source>
-            </Panel>
-          );
-        })}
-      </div>
-      <Panel title="Maps, scores and player statistics"><Empty>Player statistics and map vetoes are not available from any connected source.</Empty></Panel>
       <Elsewhere kind="match" query={[m.a_name, m.b_name].filter(Boolean).join(" ") || (m.event_name ?? "")} />
       <Source>Source: {m.origin === "pandascore" ? "PandaScore" : "Valve Regional Standings"}. Last verified <Day d={today(m.verified_at)} inline />. {m.source_url && <a href={m.source_url} rel="noopener noreferrer">Original snapshot ↗</a>}</Source>
     </>
