@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { sql } from "../../lib/db.ts";
+import { tournaments } from "../../lib/tournaments.ts";
 import { like, str, type Search } from "../../lib/params.ts";
 import { PageHead, Empty, Panel } from "../components/ui.tsx";
 
@@ -11,7 +12,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     sql`SELECT '/teams/' || slug href, name label FROM team WHERE name ILIKE ${like(q)} ORDER BY similarity(name, ${q}) DESC, id LIMIT 20`.then((r) => ["Teams", r] as const),
     sql`SELECT '/players/' || slug href, nickname || coalesce(' — ' || real_name, '') label FROM player WHERE nickname ILIKE ${like(q)} OR real_name ILIKE ${like(q)} ORDER BY similarity(nickname, ${q}) DESC, id LIMIT 20`.then((r) => ["Players", r] as const),
     sql`SELECT '/organizations/' || slug href, name label FROM organization WHERE name ILIKE ${like(q)} ORDER BY similarity(name, ${q}) DESC, id LIMIT 20`.then((r) => ["Organizations", r] as const),
-    sql`SELECT '/events/' || slug href, name label FROM event WHERE name ILIKE ${like(q)} ORDER BY starts_on DESC NULLS LAST LIMIT 20`.then((r) => ["Events", r] as const),
+    sql`SELECT '/events/' || slug href, name label FROM event WHERE name ILIKE ${like(q)} ORDER BY starts_on DESC NULLS LAST LIMIT 20`.then(async (r) => {
+      const seen = (await tournaments()).filter((t) => t.name.toLowerCase().includes(q.toLowerCase())).map((t) => ({ href: `/events/${t.slug}`, label: t.name }));
+      return ["Events", [...seen, ...r.filter((x) => !seen.some((s) => s.href === x.href))].slice(0, 20)] as const;
+    }),
   ]);
   return (
     <>

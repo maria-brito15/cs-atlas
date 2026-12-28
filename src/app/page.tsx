@@ -2,6 +2,7 @@ import { relative, today } from "../lib/dates.ts";
 import Link from "next/link";
 import { sql } from "../lib/db.ts";
 import { moves, notableResults, ranking, rankingDates, upcoming, upcomingDetailed } from "../lib/queries.ts";
+import { tournaments } from "../lib/tournaments.ts";
 import { playerLeaders } from "../lib/insights.ts";
 import { Badge, DateTile, Day, Empty, MOVES_NOTE, MatchList, Moves, Panel, Source, Table, TeamLink } from "./components/ui.tsx";
 import { Hero, pickFeature, PlayersInForm, TopTeams } from "./components/Hero.tsx";
@@ -14,7 +15,7 @@ export default async function Home() {
     upcoming(30).then((r) => r.slice(0, 8)),
     notableResults(10),
     sql`SELECT title, url, published_at FROM news ORDER BY published_at DESC LIMIT 6`,
-    sql`SELECT slug, name, starts_on FROM event WHERE starts_on >= current_date ORDER BY starts_on LIMIT 6`,
+    tournaments().then((all) => all.filter((t) => t.open > 0).sort((a, b) => (a.tier ?? "z").localeCompare(b.tier ?? "z")).slice(0, 6)),
     moves({ limit: 6 }),
     upcomingDetailed({ days: 30 }),
     playerLeaders(),
@@ -40,9 +41,9 @@ export default async function Home() {
       <Panel title="Official news" more="/news">
         {news.length ? <ul className="list">{news.map((n) => <li key={n.url}><DateTile d={today(n.published_at)} /><div><a href={n.url} rel="noopener noreferrer">{n.title}</a><small>{relative(today(n.published_at))}</small></div></li>)}</ul> : <Empty>No news imported.</Empty>}
       </Panel>) },
-    { id: "events", title: "Upcoming events", off: events.length === 0, node: (
-      <Panel title="Upcoming events" more="/events">
-        {events.length ? <ul className="list">{events.map((e) => <li key={e.slug}><DateTile d={e.starts_on} /><div><Link href={`/events/${e.slug}`}>{e.name}</Link><small>{relative(e.starts_on)}</small></div></li>)}</ul> : <Empty>No future-dated events in the connected sources.</Empty>}
+    { id: "events", title: "Current tournaments", off: events.length === 0, node: (
+      <Panel title="Current tournaments" more="/events">
+        {events.length ? <ul className="list">{events.map((e) => <li key={e.slug}><DateTile d={e.first} /><div><Link href={`/events/${e.slug}`}>{e.name}</Link><small>{e.teams > 0 ? `${e.teams} teams` : "Teams to be decided"} · {e.open} scheduled</small></div></li>)}</ul> : <Empty>No tournament has matches scheduled.</Empty>}
       </Panel>) },
     ...extra,
   ];

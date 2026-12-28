@@ -57,3 +57,15 @@ test("HTTP client retries 429 and gives up on 403", async () => {
   await assert.rejects(getJson("https://deny.test/", { gapMs: 1, fetcher: (async () => (m++, new Response("", { status: 403 }))) as typeof fetch }), /HTTP 403/);
   assert.equal(m, 1);
 });
+
+test("AC-2503 a source is refreshed after a day, with an hour between tries", async () => {
+  const { syncDue } = await import("../src/lib/sync-due.ts");
+  const now = Date.parse("2026-12-28T12:00:00Z"), ago = (h: number) => new Date(now - h * 3_600_000);
+  const run = (tried: number, ok: number | null) => [{ source: "vrs", last_try: ago(tried), last_ok: ok === null ? null : ago(ok) }];
+  assert.equal(syncDue([], now), true);
+  assert.equal(syncDue(run(2, 2), now), false);
+  assert.equal(syncDue(run(30, 30), now), true);
+  assert.equal(syncDue(run(2, 30), now), true);
+  assert.equal(syncDue(run(0.5, null), now), false);
+  assert.equal(syncDue([...run(30, 30), { source: "x", last_try: ago(0), last_ok: null, busy: true }], now), false);
+});

@@ -99,6 +99,7 @@ POSTGRES_PASSWORD=change-me ADMIN_TOKEN=change-me-12-chars podman compose up --b
 | `DATABASE_URL` | PostgreSQL connection |
 | `ADMIN_TOKEN` | Enables `/admin` (12+ characters, used as the password), optional |
 | `PANDASCORE_TOKEN` | Schedule and results, optional |
+| `AUTO_SYNC` | The site refreshes data at start and when over 24 h old; `off` disables it |
 | `POSTGRES_PASSWORD` | Database password for Compose |
 
 ### Scripts

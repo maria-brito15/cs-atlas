@@ -99,6 +99,7 @@ POSTGRES_PASSWORD=troque ADMIN_TOKEN=troque-por-12-caracteres podman compose up 
 | `DATABASE_URL` | Conexão com o PostgreSQL |
 | `ADMIN_TOKEN` | Libera `/admin` (12+ caracteres, usado como senha), opcional |
 | `PANDASCORE_TOKEN` | Agenda e resultados, opcional |
+| `AUTO_SYNC` | O site atualiza os dados ao iniciar e quando passam de 24 h; `off` desliga |
 | `POSTGRES_PASSWORD` | Senha do banco no Compose |
 
 ### Scripts

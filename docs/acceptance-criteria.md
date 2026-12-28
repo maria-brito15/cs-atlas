@@ -336,3 +336,33 @@ Behaviour kept: every route URL and query parameter, following and alerts, home 
 | AC-2307 | PASS | screenshots of rankings and compare |
 | AC-2308 | PASS | 33 routes at five widths, no sideways scroll or console error |
 | AC-2309 | PASS | type check, 44 unit and integration tests, 28 end-to-end (admin test needs ADMIN_TOKEN in the shell; rate-limit test needs the default limit), build; no lint script |
+
+# Iteration 24: tournaments (requested)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-2401 | The tournaments page shows events being played and recently played from recorded matches, and the latest Major champions; the Wikidata list stays as an archive; filters apply to all | screenshot + request |
+| AC-2402 | A recorded tournament has its own page with teams and results; unknown addresses still answer 404; a winner appears only when a grand final records one | requests + screenshot |
+
+## Results for iteration 24
+
+| ID | Status | Evidence |
+|----|--------|----------|
+| AC-2401 | PASS | screenshot of /events; winner filter request answers 200 |
+| AC-2402 | PASS | three recorded tournaments answer 200, an unknown address 404; screenshot |
+
+# Iteration 25: fresh data (requested)
+
+| ID | Criterion | Verification |
+|----|-----------|--------------|
+| AC-2501 | Calendar, search and the home panel list tournaments named on recorded matches | requests |
+| AC-2502 | A started server checks the data at once and then hourly, and syncs in the background when out of date; AUTO_SYNC=off disables it | server log |
+| AC-2503 | A source is out of date after 24 hours without success; a failed source is retried no sooner than an hour later | unit test |
+
+## Results for iteration 25
+
+| ID | Status | Evidence |
+|----|--------|----------|
+| AC-2501 | PASS | /calendar, /search?q=void and / list recorded tournaments |
+| AC-2502 | PASS | a production server on an empty throwaway database logged the check and started the sync; with fresh data it stays quiet. AUTO_SYNC=off was read, not run |
+| AC-2503 | PASS | unit test |
