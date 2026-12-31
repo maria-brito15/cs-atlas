@@ -177,4 +177,6 @@ Preencha `SMTP_*`, `ALERT_EMAIL_TO` e `ALERT_TEAMS` no `.env` (veja `.env.exampl
 
 ---
 
-Desenvolvido por [Maria Brito](https://mariabdev.netlify.app/)
+Desenvolvido por [Maria Brito](https://dudabrito.netlify.app/)
+
+Se este projeto te ajudou, [me paga um café no Ko-fi](https://ko-fi.com/dudapbrt) ☕
