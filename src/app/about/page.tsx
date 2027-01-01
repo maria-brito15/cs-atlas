@@ -35,7 +35,7 @@ export default function About() {
           <p>Found a mistake? <Link href="/feedback?kind=wrong-data">Report it</Link>.</p>
         </Panel>
         <Panel title="Who made it">
-          <p>Developed by <a href="https://mariabdev.netlify.app/" rel="noopener">Maria Brito</a>.</p>
+          <p>Developed by <a href="https://dudabrito.netlify.app/" rel="noopener">Duda P. Brito</a>.</p>
         </Panel>
       </div>
     </>

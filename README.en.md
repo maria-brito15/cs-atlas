@@ -177,6 +177,6 @@ Set `SMTP_*`, `ALERT_EMAIL_TO` and `ALERT_TEAMS` in `.env` (see `.env.example`).
 
 ---
 
-Developed by [Maria Brito](https://dudabrito.netlify.app/)
+Developed by [Duda P. Brito](https://dudabrito.netlify.app/)
 
 If this project helped you, [buy me a coffee on Ko-fi](https://ko-fi.com/dudapbrt) ☕
