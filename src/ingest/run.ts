@@ -17,7 +17,9 @@ if (!list.length) throw new Error(`unknown source; choose from ${providers.map((
 
 await migrate();
 do {
-  await runProviders(list);
+  const failed = await runProviders(list);
+  // a single run reports the failure to whoever started it, such as GitHub Actions; the worker just tries again later
+  if (failed.length && !wait) process.exitCode = 1;
   console.log("derived", await derive());
   try {
     const n = await notify();

@@ -36,13 +36,14 @@ test("AC-003 a second run skips finished snapshots and changes nothing", async (
 test("AC-004 / AC-005 failures are isolated; missing credentials run nothing", async () => {
   const { runProviders } = await import("../src/ingest/runner.ts");
   const base = { name: "", capabilities: [], attribution: "", terms: "" };
-  await runProviders([
+  const failed = await runProviders([
     { ...base, id: "boom", requiredEnv: [], sync: async () => { throw new Error("provider down"); } },
     { ...base, id: "needs-key", requiredEnv: ["PANDASCORE_TOKEN"], sync: async () => assert.fail("must not run") },
     { ...base, id: "fine", requiredEnv: [], sync: async () => ({ items: 1 }) },
   ]);
   const runs = await sql`SELECT source, status FROM sync_run ORDER BY id`;
   assert.deepEqual(runs.map((r) => `${r.source}:${r.status}`), ["boom:failed", "fine:ok"]);
+  assert.deepEqual(failed, ["boom"]);
 });
 test("PandaScore mapping (fixture only, not the live API)", async () => {
   const { savePandaMatches } = await import("../src/ingest/pandascore.ts");
